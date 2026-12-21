@@ -46,7 +46,7 @@ class MainActivity : Activity() {
         val input = EditText(this).apply {
             hint = "اسم التصنيف"
             textDirection = View.TEXT_DIRECTION_RTL
-            singleLine = true
+            setSingleLine(true)
         }
         root.addView(input, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
