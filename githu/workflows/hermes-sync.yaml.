@@ -1,0 +1,9 @@
+name: Hermes Sync
+on: [push]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Hermes Access
+        run: echo "Hermes is connected to this repository."
