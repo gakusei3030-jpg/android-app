@@ -148,39 +148,49 @@ class DailyTaskRepository(private val helper: LiveManagerDatabase) {
     fun addFromTemplate(templateId: String, day: String): String {
         val cleanDay = validDay(day)
         val db = helper.writableDatabase
-        val template = db.query(
-            "task_templates",
-            arrayOf("project_id", "name", "description", "tracking_type", "unit", "target_amount"),
-            "id = ? AND is_active = 1", arrayOf(templateId), null, null, null
-        ).use { cursor ->
-            require(cursor.moveToFirst()) { "القالب غير موجود أو مؤرشف" }
-            arrayOf(
-                if (cursor.isNull(0)) null else cursor.getString(0),
-                cursor.getString(1),
-                if (cursor.isNull(2)) null else cursor.getString(2),
-                cursor.getString(3),
-                if (cursor.isNull(4)) null else cursor.getString(4),
-                if (cursor.isNull(5)) null else cursor.getDouble(5)
-            )
-        }
-        val id = UUID.randomUUID().toString()
-        val order = db.rawQuery("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM daily_tasks WHERE day = ?", arrayOf(cleanDay))
-            .use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
-        val values = ContentValues().apply {
-            put("id", id)
-            put("template_id", templateId)
-            put("project_id", template[0] as String?)
-            put("day", cleanDay)
-            put("name_snapshot", template[1] as String)
-            put("description_snapshot", template[2] as String?)
-            put("tracking_type", template[3] as String)
-            put("unit_snapshot", template[4] as String?)
-            val target = template[5] as Double?
-            if (target == null) putNull("target_amount") else put("target_amount", target)
-            put("sort_order", order)
-        }
-        db.insertOrThrow("daily_tasks", null, values)
-        return id
+        db.beginTransaction()
+        try {
+            val template = db.query(
+                "task_templates",
+                arrayOf("project_id", "name", "description", "tracking_type", "unit", "target_amount"),
+                "id = ? AND is_active = 1", arrayOf(templateId), null, null, null
+            ).use { cursor ->
+                require(cursor.moveToFirst()) { "القالب غير موجود أو مؤرشف" }
+                arrayOf(
+                    if (cursor.isNull(0)) null else cursor.getString(0), cursor.getString(1),
+                    if (cursor.isNull(2)) null else cursor.getString(2), cursor.getString(3),
+                    if (cursor.isNull(4)) null else cursor.getString(4),
+                    if (cursor.isNull(5)) null else cursor.getDouble(5)
+                )
+            }
+            val id = UUID.randomUUID().toString()
+            val order = db.rawQuery("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM daily_tasks WHERE day = ?", arrayOf(cleanDay))
+                .use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
+            val values = ContentValues().apply {
+                put("id", id); put("template_id", templateId); put("project_id", template[0] as String?)
+                put("day", cleanDay); put("name_snapshot", template[1] as String)
+                put("description_snapshot", template[2] as String?); put("tracking_type", template[3] as String)
+                put("unit_snapshot", template[4] as String?)
+                val target = template[5] as Double?
+                if (target == null) putNull("target_amount") else put("target_amount", target)
+                put("sort_order", order)
+            }
+            db.insertOrThrow("daily_tasks", null, values)
+            db.rawQuery("SELECT id,name,sort_order FROM subtask_templates WHERE task_template_id=? ORDER BY sort_order,id", arrayOf(templateId)).use { cursor ->
+                while (cursor.moveToNext()) db.insertOrThrow("subtasks", null, ContentValues().apply {
+                    put("id", UUID.randomUUID().toString()); put("daily_task_id", id); put("name", cursor.getString(1))
+                    put("sort_order", cursor.getInt(2)); put("template_subtask_id", cursor.getString(0))
+                })
+            }
+            db.rawQuery("SELECT id,name,sort_order FROM side_task_templates WHERE task_template_id=? AND is_active=1 ORDER BY sort_order,id", arrayOf(templateId)).use { cursor ->
+                while (cursor.moveToNext()) db.insertOrThrow("daily_side_tasks", null, ContentValues().apply {
+                    put("id", UUID.randomUUID().toString()); put("daily_task_id", id); put("template_id", cursor.getString(0))
+                    put("name_snapshot", cursor.getString(1)); put("sort_order", cursor.getInt(2))
+                })
+            }
+            db.setTransactionSuccessful()
+            return id
+        } finally { db.endTransaction() }
     }
 
     fun addCustom(name: String, day: String, projectId: String? = null): String {
