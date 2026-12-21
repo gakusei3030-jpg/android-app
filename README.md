@@ -1,12 +1,13 @@
-# Live Manager — قاعدة البيانات (المرحلة الأولى)
+# Live Manager — أساس تطبيق Android
 
-## الملفات
-- `src/database/schema.sql`: مخطط SQLite الأساسي.
-- `tests/test_schema.py`: اختبارات تحقق تُشغّل على الكمبيوتر باستخدام Python، وليست جزءًا من تطبيق Android.
+## ما أُنشئ
+- `src/database/schema.sql`: مخطط SQLite المعتمد، ويُضمّن تلقائيًا داخل التطبيق كأصل `schema.sql`.
+- `app/`: تطبيق Android أولي بلغة Kotlin يفتح قاعدة البيانات المحلية.
+- `tests/test_schema.py`: اختبارات Python للمخطط فقط؛ لا تدخل في تطبيق Android.
+- `.github/workflows/android-build.yml`: يبني APK تجريبيًا عند الدفع إلى `main` أو يدويًا من تبويب Actions.
 
-## رفع الملفات إلى GitHub
-ارفع `src/database/schema.sql` إلى المسار نفسه داخل المستودع.
-ارفع `tests/test_schema.py` إلى `tests/test_schema.py` إذا أردت حفظ اختبار التحقق أيضًا.
+## بناء APK
+بعد رفع الملفات وتشغيل workflow بنجاح، افتح GitHub → Actions → Android build، ثم نزّل artifact باسم `live-manager-debug-apk`. هذا APK تجريبي للتثبيت والاختبار، وليس إصدارًا للنشر على Google Play.
 
-## تنبيه تكاملي
-هذا المخطط قاعدة SQLite أولية. ربطه بتطبيق Android (مثل Room أو SQLiteOpenHelper) يحتاج معرفة بنية التطبيق ولغته وملفات إعداد البناء؛ لا تضع ملف الاختبار Python داخل تطبيق Android.
+## تنبيه
+لم يُختبر بناء Android محليًا في بيئة Hermes لعدم توفر Java وGradle وAndroid SDK. يجب أن ينجح GitHub Actions قبل اعتبار APK جاهزًا.
