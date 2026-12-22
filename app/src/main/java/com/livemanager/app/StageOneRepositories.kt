@@ -226,8 +226,26 @@ class DailyTaskRepository(private val helper: LiveManagerDatabase) {
 
     fun setStatus(id: String, status: String): Boolean {
         require(status in setOf("pending", "in_progress", "completed", "skipped")) { "حالة غير صالحة" }
-        val values = ContentValues().apply { put("status", status) }
-        return helper.writableDatabase.update("daily_tasks", values, "id = ?", arrayOf(id)) == 1
+        val db = helper.writableDatabase
+        db.beginTransaction()
+        try {
+            val changed = db.update("daily_tasks", ContentValues().apply { put("status", status) }, "id = ?", arrayOf(id)) == 1
+            if (!changed) return false
+            db.rawQuery("SELECT plan_step_id FROM daily_tasks WHERE id=?", arrayOf(id)).use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) {
+                    val stepId = c.getString(0)
+                    val aggregate = db.rawQuery(
+                        "SELECT CASE WHEN SUM(CASE WHEN status='completed' THEN 1 ELSE 0 END)>0 THEN 'completed' " +
+                            "WHEN SUM(CASE WHEN status='in_progress' THEN 1 ELSE 0 END)>0 THEN 'in_progress' " +
+                            "WHEN SUM(CASE WHEN status='skipped' THEN 1 ELSE 0 END)=COUNT(*) THEN 'skipped' ELSE 'pending' END " +
+                            "FROM daily_tasks WHERE plan_step_id=?", arrayOf(stepId)
+                    ).use { it.moveToFirst(); it.getString(0) }
+                    db.update("plan_steps", ContentValues().apply { put("status", aggregate) }, "id=?", arrayOf(stepId))
+                }
+            }
+            db.setTransactionSuccessful()
+            return true
+        } finally { db.endTransaction() }
     }
 
     private fun readTasks(selection: String, args: Array<String>): List<DailyTask> {
