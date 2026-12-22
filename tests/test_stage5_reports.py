@@ -34,6 +34,13 @@ class ReportQueryTests(unittest.TestCase):
     def test_report_asset_matches_canonical_query(self):
         self.assertEqual(QUERY.read_text(encoding="utf-8"), ASSET_QUERY.read_text(encoding="utf-8"))
 
+    def test_thmanyah_sans_otf_assets_are_packaged_for_android(self):
+        font_dir = ROOT / "app" / "src" / "main" / "assets" / "fonts"
+        for weight in ("regular", "medium", "bold"):
+            font = font_dir / f"thmanyah-sans-{weight}.otf"
+            self.assertTrue(font.is_file(), f"Missing font asset: {font.name}")
+            self.assertEqual(font.read_bytes()[:4], b"OTTO")
+
 
 if __name__ == "__main__":
     unittest.main()
