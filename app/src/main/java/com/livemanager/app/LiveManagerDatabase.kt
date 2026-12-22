@@ -41,7 +41,7 @@ class LiveManagerDatabase(context: Context) :
             false
         }
 
-    private fun readAsset(path: String): String =
+    internal fun readAsset(path: String): String =
         appContext.assets.open(path).bufferedReader().use { it.readText() }
 
     private fun executeScript(db: SQLiteDatabase, script: String) {
