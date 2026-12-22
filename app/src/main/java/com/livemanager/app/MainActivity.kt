@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
@@ -24,6 +25,7 @@ class MainActivity : Activity() {
     private lateinit var executionRepository: ExecutionRepository
     private lateinit var planningRepository: ProjectPlanningRepository
     private lateinit var journalRepository: JournalRepository
+    private lateinit var reportsRepository: ReportsRepository
     private lateinit var page: LinearLayout
     private lateinit var status: TextView
     private var historyDay: String? = null
@@ -39,6 +41,7 @@ class MainActivity : Activity() {
         executionRepository = ExecutionRepository(database)
         planningRepository = ProjectPlanningRepository(database)
         journalRepository = JournalRepository(database)
+        reportsRepository = ReportsRepository(database)
         buildShell()
         showToday()
     }
@@ -58,14 +61,18 @@ class MainActivity : Activity() {
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_VERTICAL
         }
-        nav.addView(navButton("اليوم") { showToday() }, weightedParams())
-        nav.addView(navButton("المكتبة") { showLibrary() }, weightedParams())
-        nav.addView(navButton("التخطيط") { showPlanning() }, weightedParams())
-        nav.addView(navButton("التدوين") { showJournal() }, weightedParams())
-        nav.addView(navButton("السجل") { showHistory() }, weightedParams())
-        root.addView(nav)
+        nav.addView(navButton("اليوم") { showToday() })
+        nav.addView(navButton("المكتبة") { showLibrary() })
+        nav.addView(navButton("التخطيط") { showPlanning() })
+        nav.addView(navButton("التدوين") { showJournal() })
+        nav.addView(navButton("السجل") { showHistory() })
+        nav.addView(navButton("التقارير") { showReports() })
+        root.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(nav)
+        })
 
         status = TextView(this).apply { textSize = 14f }
         root.addView(status)
@@ -422,6 +429,26 @@ class MainActivity : Activity() {
                 historyDay = day
                 showHistory()
             })
+        }
+    }
+
+    private fun showReports() {
+        page.removeAllViews()
+        page.addView(heading("تقارير الإنجاز"))
+        page.addView(label("ملخص الأيام السبعة الأخيرة · محفوظ محليًا"))
+        val end = LocalDate.now()
+        val reports = (6L downTo 0L).map { offset -> reportsRepository.forDay(end.minusDays(offset).toString()) }
+        val taskCount = reports.sumOf { it.taskCount }
+        val completedCount = reports.sumOf { it.completedCount }
+        val percent = if (reports.isEmpty()) 0.0 else reports.map { it.progressPercent }.average()
+        val trackedSeconds = reports.sumOf { it.trackedSeconds }
+        page.addView(section("ملخص الأسبوع"))
+        page.addView(label("المهام المكتملة: $completedCount من $taskCount"))
+        page.addView(label("متوسط الإنجاز اليومي: ${"%.1f".format(percent)}%"))
+        page.addView(label("الوقت المسجل: ${formatDuration(trackedSeconds)}"))
+        page.addView(section("تفصيل الأيام"))
+        reports.forEach { report ->
+            page.addView(label("${report.day} · ${report.completedCount}/${report.taskCount} مكتملة · ${"%.1f".format(report.progressPercent)}% · ${formatDuration(report.trackedSeconds)}"))
         }
     }
 
