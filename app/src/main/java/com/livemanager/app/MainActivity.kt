@@ -22,9 +22,12 @@ class MainActivity : Activity() {
     private lateinit var templateRepository: TaskTemplateRepository
     private lateinit var dailyRepository: DailyTaskRepository
     private lateinit var executionRepository: ExecutionRepository
+    private lateinit var planningRepository: ProjectPlanningRepository
+    private lateinit var journalRepository: JournalRepository
     private lateinit var page: LinearLayout
     private lateinit var status: TextView
     private var historyDay: String? = null
+    private var journalResults: LinearLayout? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,6 +37,8 @@ class MainActivity : Activity() {
         templateRepository = TaskTemplateRepository(database)
         dailyRepository = DailyTaskRepository(database)
         executionRepository = ExecutionRepository(database)
+        planningRepository = ProjectPlanningRepository(database)
+        journalRepository = JournalRepository(database)
         buildShell()
         showToday()
     }
@@ -57,6 +62,8 @@ class MainActivity : Activity() {
         }
         nav.addView(navButton("اليوم") { showToday() }, weightedParams())
         nav.addView(navButton("المكتبة") { showLibrary() }, weightedParams())
+        nav.addView(navButton("التخطيط") { showPlanning() }, weightedParams())
+        nav.addView(navButton("التدوين") { showJournal() }, weightedParams())
         nav.addView(navButton("السجل") { showHistory() }, weightedParams())
         root.addView(nav)
 
@@ -210,6 +217,189 @@ class MainActivity : Activity() {
         status.text = "القوالب محفوظة في المكتبة؛ نسخها إلى اليوم لا يغيّر الأصل"
     }
 
+    private fun showPlanning() {
+        historyDay = null
+        page.removeAllViews()
+        page.addView(heading("تخطيط المشاريع"))
+        page.addView(label("الاقتراح يعرض خطوة مناسبة فقط؛ لا تضاف إلى اليوم إلا بعد ضغطك عليها."))
+        page.addView(actionButton("حدود الخطوات والوقت لليوم") { promptDailyLimits() })
+        val plans = planningRepository.listPlans()
+        plans.forEach { plan ->
+            page.addView(actionButton("${plan.projectName} · ${plan.goal.ifBlank { "خطة بلا هدف بعد" }}") { showPlan(plan.id) })
+        }
+        val projects = projectRepository.listActive().filter { project -> plans.none { it.projectId == project.id } }
+        if (projects.isNotEmpty()) {
+            page.addView(section("بدء خطة لمشروع"))
+            projects.forEach { project -> page.addView(actionButton("إنشاء خطة: ${project.name}") { promptPlan(project.id, null) }) }
+        }
+        if (plans.isEmpty() && projects.isEmpty()) page.addView(label("أضف مشروعًا من المكتبة أولًا."))
+    }
+
+    private fun showPlan(planId: String) {
+        val plan = planningRepository.getPlan(planId) ?: return showPlanning()
+        page.removeAllViews()
+        page.addView(heading("خطة المشروع"))
+        page.addView(label("الهدف: ${plan.goal.ifBlank { "لم يحدد" }}"))
+        page.addView(label("تقدم خطوات الخطة: ${planningRepository.progressPercent(planId)}%"))
+        page.addView(label("سبب المشروع: ${plan.reason.ifBlank { "لم يحدد" }}"))
+        page.addView(label("النتيجة المتحققة: ${plan.outcome.ifBlank { "لم تحدد" }}"))
+        page.addView(label("الموارد: ${plan.resources.ifBlank { "لم تحدد" }}"))
+        page.addView(label("مقياس التقدم: ${plan.metric.ifBlank { "لم يحدد" }}"))
+        page.addView(label("العوائق: ${plan.blockers.ifBlank { "لم تحدد" }} · الحلول: ${plan.solutions.ifBlank { "لم تحدد" }}"))
+        page.addView(label("الموعد المستهدف: ${plan.targetDate ?: "غير محدد"} · المراجعة: ${plan.reviewDate ?: "غير محددة"}"))
+        page.addView(actionButton("تعديل تفاصيل الخطة") { promptPlan(plan.projectId, plan) })
+        page.addView(actionButton("اقتراح الخطوة التالية لليوم") {
+            val suggestion = planningRepository.suggestNextStep(planId, LocalDate.now().toString())
+            if (suggestion == null) status.text = "لا توجد خطوة مناسبة ضمن الحدود اليومية المحددة"
+            else AlertDialog.Builder(this).setTitle("الخطوة المقترحة").setMessage(suggestion.name)
+                .setNegativeButton("ليس الآن", null).setPositiveButton("أضفها إلى اليوم") { _, _ ->
+                    perform("أضيفت الخطوة إلى اليوم") { planningRepository.addStepToDay(suggestion.id, LocalDate.now().toString()) }
+                    showPlan(planId)
+                }.show()
+        })
+        page.addView(actionButton("إضافة مرحلة") { promptPlanStage(planId) })
+        planningRepository.listStages(planId).forEach { stage ->
+            page.addView(section(stage.name))
+            if (stage.description.isNotBlank()) page.addView(label(stage.description))
+            page.addView(actionButton("إضافة خطوة إلى ${stage.name}") { promptPlanStep(stage.id, planId) })
+            planningRepository.listSteps(stage.id).forEach { step ->
+                page.addView(label("${step.name} · ${statusLabel(step.status)} · ${step.estimatedMinutes ?: "وقت غير محدد"} دقيقة"))
+                if (step.description.isNotBlank()) page.addView(label(step.description))
+                if (step.notes.isNotBlank()) page.addView(label("ملاحظات: ${step.notes}"))
+                page.addView(actionButton("تعديل الخطوة: ${step.name}") { promptPlanStep(stage.id, planId, step) })
+                page.addView(actionButton("${if (step.status == "completed") "إعادة فتح" else "وضع كمكتملة"} · ${step.name}") {
+                    perform("تم تحديث الخطوة") { planningRepository.markStep(step.id, if (step.status == "completed") "pending" else "completed") }
+                    showPlan(planId)
+                })
+                page.addView(actionButton("أضف الخطوة إلى جدول اليوم") {
+                    perform("أضيفت الخطوة إلى اليوم") { planningRepository.addStepToDay(step.id, LocalDate.now().toString()) }
+                    showPlan(planId)
+                })
+            }
+        }
+        status.text = "الخطة محفوظة محليًا. الإضافة لليوم تتم بموافقتك فقط."
+    }
+
+    private fun promptPlan(projectId: String, plan: ProjectPlan?) {
+        val fields = listOf("الهدف النهائي" to (plan?.goal ?: ""), "سبب المشروع" to (plan?.reason ?: ""), "النتيجة القابلة للتحقق" to (plan?.outcome ?: ""), "الموارد والمصادر" to (plan?.resources ?: ""), "مقياس التقدم" to (plan?.metric ?: ""), "العوائق المتوقعة" to (plan?.blockers ?: ""), "الحلول المقترحة" to (plan?.solutions ?: ""), "تاريخ المراجعة YYYY-MM-DD" to (plan?.reviewDate ?: ""), "تاريخ الإنجاز المستهدف YYYY-MM-DD" to (plan?.targetDate ?: ""))
+        val inputs = fields.map { (hint, value) -> multiInput(hint).apply { setText(value); minLines = 1; maxLines = 3 } }
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; inputs.forEach { addView(it) } }
+        val scroll = ScrollView(this).apply { addView(content) }
+        AlertDialog.Builder(this).setTitle("تفاصيل خطة المشروع").setView(scroll).setNegativeButton("إلغاء", null)
+            .setPositiveButton("حفظ") { _, _ -> perform("تم حفظ الخطة") { planningRepository.savePlan(projectId, inputs[0].text.toString(), inputs[1].text.toString(), inputs[2].text.toString(), inputs[3].text.toString(), inputs[4].text.toString(), inputs[5].text.toString(), inputs[6].text.toString(), inputs[7].text.toString(), inputs[8].text.toString()) }; showPlanning() }.show()
+    }
+
+    private fun promptPlanStage(planId: String) {
+        val name = input("اسم المرحلة"); val description = multiInput("وصف المرحلة")
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(name); addView(description) }
+        AlertDialog.Builder(this).setTitle("مرحلة جديدة").setView(box).setNegativeButton("إلغاء", null)
+            .setPositiveButton("حفظ") { _, _ -> perform("تمت إضافة المرحلة") { planningRepository.addStage(planId, name.text.toString(), description.text.toString()) }; showPlan(planId) }.show()
+    }
+
+    private fun promptPlanStep(stageId: String, planId: String, step: PlanStep? = null) {
+        val title = input("اسم الخطوة").apply { setText(step?.name ?: "") }
+        val description = multiInput("الوصف").apply { setText(step?.description ?: "") }
+        val minutes = input("الوقت المتوقع بالدقائق (اختياري)").apply { setText(step?.estimatedMinutes?.toString() ?: "") }
+        val notes = multiInput("ملاحظات").apply { setText(step?.notes ?: "") }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(title); addView(description); addView(minutes); addView(notes) }
+        AlertDialog.Builder(this).setTitle(if (step == null) "خطوة جديدة" else "تعديل الخطوة").setView(box).setNegativeButton("إلغاء", null)
+            .setPositiveButton("حفظ") { _, _ -> perform("تم حفظ الخطوة") {
+                val mins = minutes.text.toString().toIntOrNull()
+                if (step == null) planningRepository.addStep(stageId, title.text.toString(), description.text.toString(), mins)
+                else check(planningRepository.updateStep(step.id, title.text.toString(), description.text.toString(), mins, notes.text.toString()))
+            }; showPlan(planId) }.show()
+    }
+
+    private fun promptDailyLimits() {
+        val steps = input("أقصى عدد خطوات يوميًا").apply { setText("3") }
+        val minutes = input("أقصى وقت بالدقائق").apply { setText("90") }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(steps); addView(minutes) }
+        AlertDialog.Builder(this).setTitle("حدود الاقتراح اليومي").setView(box).setNegativeButton("إلغاء", null)
+            .setPositiveButton("حفظ") { _, _ -> perform("تم حفظ الحدود") {
+                val stepLimit = steps.text.toString().toIntOrNull() ?: error("أدخل عدد خطوات صحيحًا")
+                val minuteLimit = minutes.text.toString().toIntOrNull() ?: error("أدخل وقتًا صحيحًا")
+                planningRepository.setDailyLimits(stepLimit, minuteLimit)
+            } }.show()
+    }
+
+    private fun showJournal() {
+        historyDay = null
+        journalResults = null
+        page.removeAllViews()
+        page.addView(heading("التدوين"))
+        page.addView(label("اكتب Markdown مباشرة؛ النص يبقى محليًا ويمكن تعديله والبحث فيه."))
+        val query = input("ابحث في العناوين أو النصوص")
+        page.addView(query)
+        page.addView(actionButton("بحث") { renderJournalEntries(journalRepository.search(query.text.toString())) })
+        page.addView(actionButton("تدوينة جديدة") { promptJournal(null, null) })
+        page.addView(section("قوالب التدوين"))
+        page.addView(actionButton("إنشاء قالب") { promptJournalTemplate(null) })
+        journalRepository.listTemplates().forEach { template ->
+            page.addView(actionButton("${template.name} · ابدأ من القالب") { promptJournal(null, template) })
+            page.addView(actionButton("تعديل القالب: ${template.name}") { promptJournalTemplate(template) })
+            page.addView(actionButton("حذف القالب: ${template.name}") { journalRepository.deleteTemplate(template.id); showJournal() })
+        }
+        page.addView(section("التدوينات"))
+        journalResults = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        page.addView(journalResults)
+        renderJournalEntries(journalRepository.search(query.text.toString()))
+    }
+
+    private fun renderJournalEntries(entries: List<JournalEntry>) {
+        val results = journalResults ?: LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; page.addView(this); journalResults = this }
+        results.removeAllViews()
+        results.addView(section("النتائج: ${entries.size}"))
+        if (entries.isEmpty()) results.addView(label("لا توجد تدوينات مطابقة."))
+        entries.forEach { entry ->
+            results.addView(section("${entry.title} · ${entry.date}"))
+            results.addView(label(entry.markdown.take(700)))
+            results.addView(actionButton("تعديل التدوينة") { promptJournal(entry, null) })
+            results.addView(actionButton("حفظ كقالب") { promptJournalTemplate(null, entry.title, entry.markdown) })
+            results.addView(actionButton("حذف التدوينة") {
+                AlertDialog.Builder(this).setMessage("حذف هذه التدوينة؟").setNegativeButton("إلغاء", null)
+                    .setPositiveButton("حذف") { _, _ -> journalRepository.delete(entry.id); showJournal() }.show()
+            })
+        }
+    }
+
+    private fun promptJournal(entry: JournalEntry?, template: JournalTemplate?) {
+        val title = input("عنوان التدوينة").apply { setText(entry?.title ?: template?.name ?: "") }
+        val body = multiInput("النص — Markdown مدعوم").apply { setText(entry?.markdown ?: template?.markdown ?: ""); minLines = 8 }
+        val templates = templateRepository.listActive()
+        val taskChoices = listOf("دون ربط بمهمة") + templates.map { it.name }
+        val taskPicker = spinner(taskChoices)
+        entry?.taskTemplateId?.let { id -> taskPicker.setSelection((templates.indexOfFirst { it.id == id } + 1).coerceAtLeast(0)) }
+        val projects = projectRepository.listActive()
+        val projectPicker = spinner(listOf("دون ربط بمشروع") + projects.map { it.name })
+        entry?.projectId?.let { id -> projectPicker.setSelection((projects.indexOfFirst { it.id == id } + 1).coerceAtLeast(0)) }
+        val dailyTasks = dailyRepository.listForDay(LocalDate.now().toString())
+        val dailyTaskPicker = spinner(listOf("دون ربط بمهمة اليوم") + dailyTasks.map { it.name })
+        entry?.dailyTaskId?.let { id -> dailyTaskPicker.setSelection((dailyTasks.indexOfFirst { it.id == id } + 1).coerceAtLeast(0)) }
+        val formatBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        formatBar.addView(actionButton("عنوان #") { body.text.insert(body.selectionStart.coerceAtLeast(0), "# ") })
+        formatBar.addView(actionButton("قائمة") { body.text.insert(body.selectionStart.coerceAtLeast(0), "- ") })
+        formatBar.addView(actionButton("مربع مهمة") { body.text.insert(body.selectionStart.coerceAtLeast(0), "- [ ] ") })
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(title); addView(projectPicker); addView(taskPicker); addView(dailyTaskPicker); addView(formatBar); addView(body) }
+        AlertDialog.Builder(this).setTitle(if (entry == null) "تدوينة جديدة" else "تعديل التدوينة").setView(box).setNegativeButton("إلغاء", null)
+            .setPositiveButton("حفظ") { _, _ ->
+                val projectId = projects.getOrNull(projectPicker.selectedItemPosition - 1)?.id
+                val templateId = templates.getOrNull(taskPicker.selectedItemPosition - 1)?.id
+                val dailyTaskId = dailyTasks.getOrNull(dailyTaskPicker.selectedItemPosition - 1)?.id ?: entry?.dailyTaskId
+                val linkedProjectId = projectId ?: entry?.projectId
+                val linkedTemplateId = templateId ?: entry?.taskTemplateId
+                perform("تم حفظ التدوينة") { journalRepository.save(title.text.toString(), body.text.toString(), entry?.id, linkedProjectId, linkedTemplateId, dailyTaskId) }
+                showJournal()
+            }.show()
+    }
+
+    private fun promptJournalTemplate(template: JournalTemplate?, initialName: String = "", initialBody: String = "") {
+        val name = input("اسم القالب").apply { setText(template?.name ?: initialName) }
+        val body = multiInput("نص Markdown للقالب").apply { setText(template?.markdown ?: initialBody); minLines = 6 }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(name); addView(body) }
+        AlertDialog.Builder(this).setTitle("قالب تدوين").setView(box).setNegativeButton("إلغاء", null)
+            .setPositiveButton("حفظ") { _, _ -> perform("تم حفظ القالب") { journalRepository.saveTemplate(name.text.toString(), body.text.toString(), template?.id) }; showJournal() }.show()
+    }
+
     private fun showHistory() {
         page.removeAllViews()
         page.addView(heading("السجل التاريخي"))
@@ -328,6 +518,16 @@ class MainActivity : Activity() {
         hint = hintText
         textDirection = View.TEXT_DIRECTION_RTL
         setSingleLine(true)
+    }
+
+    private fun multiInput(hintText: String) = EditText(this).apply {
+        hint = hintText
+        textDirection = View.TEXT_DIRECTION_RTL
+        setSingleLine(false)
+        gravity = Gravity.TOP or Gravity.RIGHT
+        minLines = 3
+        maxLines = 8
+        setPadding(dp(8), dp(8), dp(8), dp(8))
     }
 
     private fun spinner(items: List<String>) = Spinner(this).apply {
