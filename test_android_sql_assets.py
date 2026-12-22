@@ -1,0 +1,79 @@
+"""Checks that the SQL assets actually packaged by Android match a usable v2 schema."""
+import pathlib
+import sqlite3
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+ASSETS = ROOT / "app" / "src" / "main" / "assets"
+MIGRATIONS = ROOT / "src" / "database" / "migrations"
+
+
+class AndroidSqlAssetTests(unittest.TestCase):
+    def test_fresh_install_asset_creates_phase_two_schema(self):
+        db = sqlite3.connect(":memory:")
+        db.executescript((ASSETS / "schema.sql").read_text(encoding="utf-8"))
+        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        self.assertTrue({"daily_tasks", "recurrence_rules", "timer_sessions", "subtasks", "daily_side_tasks"} <= tables)
+        self.assertEqual(db.execute("SELECT value FROM app_settings WHERE key='auto_complete_quantitative'").fetchone()[0], "1")
+        db.close()
+
+    def test_fresh_install_asset_creates_planning_and_journal_schema(self):
+        db = sqlite3.connect(":memory:")
+        db.executescript((ASSETS / "schema.sql").read_text(encoding="utf-8"))
+        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        self.assertTrue({"project_plans", "plan_stages", "plan_steps", "journal_entries", "journal_templates"} <= tables)
+        self.assertEqual(db.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0], 3)
+        self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+        db.close()
+
+    def test_packaged_fresh_schema_matches_canonical_columns(self):
+        source = sqlite3.connect(":memory:")
+        packaged = sqlite3.connect(":memory:")
+        source.executescript((ROOT / "src" / "database" / "schema.sql").read_text(encoding="utf-8"))
+        packaged.executescript((ASSETS / "schema.sql").read_text(encoding="utf-8"))
+        tables = {r[0] for r in source.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+        self.assertEqual(tables, {r[0] for r in packaged.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")})
+        for table in tables:
+            cols = lambda db: [(r[1], r[2], r[3], r[4], r[5]) for r in db.execute(f'PRAGMA table_info("{table}")')]
+            self.assertEqual(cols(source), cols(packaged), table)
+        source.close(); packaged.close()
+
+    def test_v2_database_upgrade_asset_adds_planning_and_journal_tables(self):
+        db = sqlite3.connect(":memory:")
+        db.execute("PRAGMA foreign_keys=ON")
+        migrations = ROOT / "src" / "database" / "migrations"
+        db.executescript((migrations / "001_initial.sql").read_text(encoding="utf-8"))
+        db.executescript((migrations / "002_execution.sql").read_text(encoding="utf-8"))
+        db.executescript((ASSETS / "migrations" / "003_planning_journal.sql").read_text(encoding="utf-8"))
+        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        self.assertTrue({"project_plans", "plan_stages", "plan_steps", "journal_entries", "journal_templates"} <= tables)
+        self.assertIn("plan_step_id", {r[1] for r in db.execute("PRAGMA table_info(daily_tasks)")})
+        self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+        db.close()
+
+    def test_v1_to_v3_upgrade_preserves_daily_history(self):
+        db = sqlite3.connect(":memory:")
+        db.execute("PRAGMA foreign_keys=ON")
+        migrations = ROOT / "src" / "database" / "migrations"
+        db.executescript((migrations / "001_initial.sql").read_text(encoding="utf-8"))
+        db.execute("INSERT INTO daily_tasks(id,day,name_snapshot,tracking_type) VALUES('history','2026-12-20','محفوظة','boolean')")
+        db.executescript((ASSETS / "migrations" / "002_execution.sql").read_text(encoding="utf-8"))
+        db.executescript((ASSETS / "migrations" / "003_planning_journal.sql").read_text(encoding="utf-8"))
+        self.assertEqual(db.execute("SELECT name_snapshot FROM daily_tasks WHERE id='history'").fetchone()[0], "محفوظة")
+        self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+        db.close()
+
+    def test_android_upgrade_asset_preserves_existing_stage_one_task(self):
+        db = sqlite3.connect(":memory:")
+        db.execute("PRAGMA foreign_keys=ON")
+        db.executescript((MIGRATIONS / "001_initial.sql").read_text(encoding="utf-8"))
+        db.execute("INSERT INTO task_templates(id,name) VALUES('t','قالب')")
+        db.execute("INSERT INTO daily_tasks(id,template_id,day,name_snapshot,tracking_type) VALUES('d','t','2026-12-20','مهمة محفوظة','boolean')")
+        db.executescript((ASSETS / "migrations" / "002_execution.sql").read_text(encoding="utf-8"))
+        self.assertEqual(db.execute("SELECT name_snapshot FROM daily_tasks WHERE id='d'").fetchone()[0], "مهمة محفوظة")
+        self.assertTrue(db.execute("SELECT 1 FROM sqlite_master WHERE name='idx_timer_single_active'").fetchone())
+        db.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
