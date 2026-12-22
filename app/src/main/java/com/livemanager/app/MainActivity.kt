@@ -2,6 +2,7 @@ package com.livemanager.app
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -30,6 +31,9 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private var historyDay: String? = null
     private var journalResults: LinearLayout? = null
+    private val regularTypeface by lazy { Typeface.createFromAsset(assets, "fonts/thmanyah-sans-regular.otf") }
+    private val mediumTypeface by lazy { Typeface.createFromAsset(assets, "fonts/thmanyah-sans-medium.otf") }
+    private val boldTypeface by lazy { Typeface.createFromAsset(assets, "fonts/thmanyah-sans-bold.otf") }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,6 +60,7 @@ class MainActivity : Activity() {
             text = "Live Manager"
             textSize = 25f
             gravity = Gravity.RIGHT
+            typeface = boldTypeface
         })
 
         val nav = LinearLayout(this).apply {
@@ -526,11 +531,13 @@ class MainActivity : Activity() {
 
     private fun heading(text: String) = label(text).apply {
         textSize = 21f
+        typeface = boldTypeface
         setPadding(0, dp(14), 0, dp(10))
     }
 
     private fun section(text: String) = label(text).apply {
         textSize = 18f
+        typeface = mediumTypeface
         setPadding(0, dp(18), 0, dp(8))
     }
 
@@ -538,18 +545,21 @@ class MainActivity : Activity() {
         this.text = text
         textSize = 16f
         textDirection = View.TEXT_DIRECTION_RTL
+        typeface = regularTypeface
         setPadding(dp(4), dp(8), dp(4), dp(8))
     }
 
     private fun input(hintText: String) = EditText(this).apply {
         hint = hintText
         textDirection = View.TEXT_DIRECTION_RTL
+        typeface = regularTypeface
         setSingleLine(true)
     }
 
     private fun multiInput(hintText: String) = EditText(this).apply {
         hint = hintText
         textDirection = View.TEXT_DIRECTION_RTL
+        typeface = regularTypeface
         setSingleLine(false)
         gravity = Gravity.TOP or Gravity.RIGHT
         minLines = 3
@@ -565,11 +575,13 @@ class MainActivity : Activity() {
 
     private fun navButton(text: String, action: () -> Unit) = Button(this).apply {
         this.text = text
+        typeface = mediumTypeface
         setOnClickListener { action() }
     }
 
     private fun actionButton(text: String, action: () -> Unit) = Button(this).apply {
         this.text = text
+        typeface = mediumTypeface
         setOnClickListener { action() }
     }
 
