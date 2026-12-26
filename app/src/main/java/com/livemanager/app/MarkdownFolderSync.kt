@@ -25,7 +25,7 @@ class MarkdownFolderSync(
     fun sync(treeUri:Uri):MarkdownSyncResult {
         require(hasPersistedTreePermission(treeUri)) { "انتهت صلاحية الوصول إلى المجلد. أعد اختياره من داخل التطبيق." }
         val root=DocumentFile.fromTreeUri(context,treeUri) ?: error("تعذر فتح مجلد Markdown")
-        require(root.isDirectory && root.canRead() && root.canWrite()) { "المجلد لا يسمح بالقراءة والكتابة" }
+        require(root.isDirectory && root.canWrite()) { "المجلد لا يسمح بإنشاء الملفات أو تعديلها" }
         val db=database.writableDatabase
         var exported=0;var imported=0;var updated=0
         val conflicts=mutableListOf<String>();val missing=mutableListOf<String>()
