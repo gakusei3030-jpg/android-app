@@ -113,7 +113,7 @@ class DatabaseMigrationInstrumentedTest {
         try {
             val projectId = ProjectRepository(helper).create("Project for status sync")
             val planning = ProjectPlanningRepository(helper)
-            val planId = planning.savePlan(projectId, "", "", "", "", "", "", "", "", null, null)
+            val planId = planning.savePlan(projectId, "", "", "", "", "", "", "", null, null)
             val stageId = planning.addStage(planId, "Stage")
             val stepId = planning.addStep(stageId, "Step")
             val dailyTaskId = planning.addStepToDay(stepId, "2026-12-26")
