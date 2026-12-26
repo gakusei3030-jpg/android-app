@@ -382,16 +382,34 @@ fun greet() = "Hello"
             )
             items.forEach { (caption, action) -> addView(actionButton(caption, action)) }
             addView(actionButton("المزيد") {
-                val advanced = arrayOf("مشطوب", "رابط", "صورة", "كود داخل السطر", "كتلة كود", "جدول", "خط فاصل")
+                val advanced = arrayOf(
+                    "مشطوب", "رابط خارجي", "صورة", "كود داخل السطر", "كتلة كود مع تحديد اللغة",
+                    "جدول", "خط فاصل", "قائمة متداخلة", "حاشية سفلية", "قائمة تعريف",
+                    "معرّف عنوان", "نص سفلي", "نص علوي", "رابط داخلي", "رمز تعبيري", "محارف هروب"
+                )
                 AlertDialog.Builder(this@MainActivity).setTitle("أدوات Markdown الإضافية").setItems(advanced) { _, choice ->
                     when (choice) {
                         0 -> insert("~~", "~~")
                         1 -> insert("[", "](https://)")
                         2 -> insert("![وصف](", ")")
                         3 -> insert("\u0060", "\u0060")
-                        4 -> insert("\u0060\u0060\u0060\n", "\n\u0060\u0060\u0060")
+                        4 -> {
+                            val languages = arrayOf("kotlin", "java", "python", "javascript", "json", "sql", "bash", "text")
+                            AlertDialog.Builder(this@MainActivity).setTitle("لغة كتلة الكود").setItems(languages) { _, language ->
+                                insert("\u0060\u0060\u0060" + languages[language] + "\n", "\n\u0060\u0060\u0060")
+                            }.show()
+                        }
                         5 -> insert("| العمود 1 | العمود 2 |\n| --- | --- |\n| قيمة | قيمة |\n")
                         6 -> insert("\n---\n")
+                        7 -> insert("- عنصر رئيسي\n  - عنصر فرعي\n")
+                        8 -> insert("[^1]\n\n[^1]: نص الحاشية")
+                        9 -> insert("\nمصطلح\n: تعريف المصطلح\n")
+                        10 -> insert("## عنوان {#معرّف}")
+                        11 -> insert("~", "~")
+                        12 -> insert("^", "^")
+                        13 -> insert("[[", "]]")
+                        14 -> insert("😀")
+                        15 -> insert("\\\\*", "\\\\*")
                     }
                 }.show()
             })
