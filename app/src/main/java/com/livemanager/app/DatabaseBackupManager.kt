@@ -46,6 +46,7 @@ class DatabaseBackupManager(
             target.copyTo(rollback, overwrite = true)
             File(target.path + "-wal").delete()
             File(target.path + "-shm").delete()
+            File(target.path + "-journal").delete()
             try {
                 incoming.copyTo(target, overwrite = true)
                 // Opening the helper also runs any supported upgrade migration.
@@ -57,6 +58,7 @@ class DatabaseBackupManager(
                     rollback.copyTo(target, overwrite = true)
                     File(target.path + "-wal").delete()
                     File(target.path + "-shm").delete()
+                    File(target.path + "-journal").delete()
                     helper.writableDatabase
                 } catch (rollbackFailure: Throwable) {
                     preserveRollback = true
