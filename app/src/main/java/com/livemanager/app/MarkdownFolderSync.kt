@@ -15,15 +15,19 @@ data class MarkdownSyncResult(val exported:Int,val imported:Int,val updatedFromF
 class MarkdownFolderSync(
     private val context:Context,
     private val database:LiveManagerDatabase,
-    private val journal:JournalRepository
+    private val journal:JournalRepository,
+    private val hasPersistedTreePermission: (Uri) -> Boolean = { uri ->
+        context.contentResolver.persistedUriPermissions.any {
+            it.uri == uri && it.isReadPermission && it.isWritePermission
+        }
+    }
 ) {
     fun sync(treeUri:Uri):MarkdownSyncResult {
-        val permission = context.contentResolver.persistedUriPermissions.firstOrNull {
-            it.uri == treeUri && it.isReadPermission && it.isWritePermission
-        }
-        require(permission != null) { "انتهت صلاحية الوصول إلى المجلد. أعد اختياره من داخل التطبيق." }
+        require(hasPersistedTreePermission(treeUri)) { "انتهت صلاحية الوصول إلى المجلد. أعد اختياره من داخل التطبيق." }
         val root=DocumentFile.fromTreeUri(context,treeUri) ?: error("تعذر فتح مجلد Markdown")
-        require(root.isDirectory && root.canRead() && root.canWrite()) { "المجلد لا يسمح بالقراءة والكتابة" }
+        // Some SAF providers report canRead=false on the synthetic tree root even when
+        // granted child-document access; actual reads below remain guarded by ContentResolver.
+        require(root.isDirectory && root.canWrite()) { "المجلد لا يسمح بإنشاء الملفات أو تعديلها" }
         val db=database.writableDatabase
         var exported=0;var imported=0;var updated=0
         val conflicts=mutableListOf<String>();val missing=mutableListOf<String>()

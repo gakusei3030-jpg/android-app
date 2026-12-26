@@ -107,6 +107,47 @@ class DatabaseMigrationInstrumentedTest {
 
 
     @Test
+    fun planAndLinkedDailyTaskStatusesStayInSyncInBothDirections() {
+        context.deleteDatabase("live_manager.db")
+        val helper = LiveManagerDatabase(context)
+        try {
+            val projectId = ProjectRepository(helper).create("Project for status sync")
+            val planning = ProjectPlanningRepository(helper)
+            val planId = planning.savePlan(projectId, "", "", "", "", "", "", "", null, null)
+            val stageId = planning.addStage(planId, "Stage")
+            val stepId = planning.addStep(stageId, "Step")
+            val dailyTaskId = planning.addStepToDay(stepId, "2026-12-26")
+
+            assertTrue(planning.markStep(stepId, "completed"))
+            helper.readableDatabase.rawQuery(
+                "SELECT status FROM daily_tasks WHERE id=?", arrayOf(dailyTaskId)
+            ).use {
+                assertTrue(it.moveToFirst())
+                assertEquals("completed", it.getString(0))
+            }
+
+            assertTrue(DailyTaskRepository(helper).setStatus(dailyTaskId, "in_progress"))
+            helper.readableDatabase.rawQuery(
+                "SELECT status FROM plan_steps WHERE id=?", arrayOf(stepId)
+            ).use {
+                assertTrue(it.moveToFirst())
+                assertEquals("in_progress", it.getString(0))
+            }
+
+            assertTrue(planning.markStep(stepId, "skipped"))
+            helper.readableDatabase.rawQuery(
+                "SELECT status FROM daily_tasks WHERE id=?", arrayOf(dailyTaskId)
+            ).use {
+                assertTrue(it.moveToFirst())
+                assertEquals("skipped", it.getString(0))
+            }
+        } finally {
+            helper.close()
+            context.deleteDatabase("live_manager.db")
+        }
+    }
+
+    @Test
     fun backupAndRestoreRoundTripRestoresTheSavedDatabase() {
         context.deleteDatabase("live_manager.db")
         val backup = File(context.cacheDir, "live-manager-instrumented-backup.db")

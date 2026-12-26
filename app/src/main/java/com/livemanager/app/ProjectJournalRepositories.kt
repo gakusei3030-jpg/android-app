@@ -56,11 +56,17 @@ class ProjectPlanningRepository(private val helper: LiveManagerDatabase) {
     }
     fun markStep(stepId:String,status:String):Boolean {
         require(status in setOf("pending","in_progress","completed","skipped"))
-        val db=helper.writableDatabase; db.beginTransaction()
+        val db=helper.writableDatabase
+        db.beginTransaction()
         try {
             val changed=db.update("plan_steps",ContentValues().apply{put("status",status)},"id=?",arrayOf(stepId))==1
             if(!changed)return false
-            db.setTransactionSuccessful();return true
+            // Keep every daily copy linked to this plan step consistent with an
+            // explicit plan-level status change. DailyTaskRepository.setStatus()
+            // performs the reverse aggregation when a daily copy is changed.
+            db.update("daily_tasks",ContentValues().apply{put("status",status)},"plan_step_id=?",arrayOf(stepId))
+            db.setTransactionSuccessful()
+            return true
         } finally { db.endTransaction() }
     }
     private fun setting(db:android.database.sqlite.SQLiteDatabase,key:String,default:Int):Int=db.rawQuery("SELECT value FROM app_settings WHERE key=?",arrayOf(key)).use{if(it.moveToFirst())it.getString(0).toIntOrNull()?:default else default}
