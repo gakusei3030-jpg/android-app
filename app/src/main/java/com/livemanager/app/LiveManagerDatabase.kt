@@ -1,5 +1,87 @@
 package com.livemanager.app
 
+/**
+ * Splits a SQL script only at statement terminators, not at semicolons inside
+ * quoted values or SQL comments. Android SQLiteDatabase.execSQL accepts one
+ * statement at a time, so a plain String.split(';') is not safe for scripts.
+ */
+internal fun splitSqlStatements(script: String): List<String> {
+    val statements = mutableListOf<String>()
+    val current = StringBuilder()
+    var index = 0
+    var quote: Char? = null
+    var lineComment = false
+    var blockComment = false
+
+    while (index < script.length) {
+        val ch = script[index]
+        val next = script.getOrNull(index + 1)
+
+        when {
+            lineComment -> {
+                current.append(ch)
+                if (ch == '\\n') lineComment = false
+                index++
+            }
+            blockComment -> {
+                current.append(ch)
+                if (ch == '*' && next == '/') {
+                    current.append('/')
+                    index += 2
+                    blockComment = false
+                } else index++
+            }
+            quote != null -> {
+                current.append(ch)
+                if (ch == quote) {
+                    if (next == quote) {
+                        current.append(next)
+                        index += 2
+                    } else {
+                        quote = null
+                        index++
+                    }
+                } else index++
+            }
+            ch == '-' && next == '-' -> {
+                current.append("--")
+                index += 2
+                lineComment = true
+            }
+            ch == '/' && next == '*' -> {
+                current.append("/*")
+                index += 2
+                blockComment = true
+            }
+            ch == '\'' || ch == '"' || ch == '`' -> {
+                quote = ch
+                current.append(ch)
+                index++
+            }
+            ch == '[' -> {
+                // SQLite's bracket-quoted identifiers end at the next closing bracket.
+                quote = ']'
+                current.append(ch)
+                index++
+            }
+            ch == ';' -> {
+                val statement = current.toString().trim()
+                if (statement.isNotEmpty()) statements += statement
+                current.setLength(0)
+                index++
+            }
+            else -> {
+                current.append(ch)
+                index++
+            }
+        }
+    }
+
+    val trailing = current.toString().trim()
+    if (trailing.isNotEmpty()) statements += trailing
+    return statements
+}
+
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
@@ -29,7 +111,7 @@ class LiveManagerDatabase(context: Context) :
     }
 
     private fun executeMigration(db: SQLiteDatabase, script: String) {
-        script.split(';').map(String::trim).filter(String::isNotEmpty).forEach { statement ->
+        splitSqlStatements(script).forEach { statement ->
             val alter = Regex("(?i)^ALTER\\s+TABLE\\s+(\\w+)\\s+ADD\\s+COLUMN\\s+(\\w+)").find(statement)
             if (alter == null || !hasColumn(db, alter.groupValues[1], alter.groupValues[2])) {
                 try {
@@ -52,8 +134,7 @@ class LiveManagerDatabase(context: Context) :
         appContext.assets.open(path).bufferedReader().use { it.readText() }
 
     private fun executeScript(db: SQLiteDatabase, script: String) {
-        script.split(';').map(String::trim)
-            .filter(String::isNotEmpty)
+        splitSqlStatements(script)
             // Foreign keys are enabled in onConfigure, before SQLiteOpenHelper opens
             // its creation transaction. Executing this PRAGMA inside onCreate's
             // transaction is invalid on Android SQLite.
