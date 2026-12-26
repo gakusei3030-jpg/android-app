@@ -132,7 +132,7 @@ class ExecutionRepository(private val helper: LiveManagerDatabase) {
                     val ruleId = c.getString(0); val templateId = c.getString(1); val frequency = c.getString(2)
                     val interval = c.getInt(3); val weekdays = c.getString(4)?.split(",")?.mapNotNull(String::toIntOrNull)?.toSet().orEmpty()
                     val start = LocalDate.parse(c.getString(5)); val end = if (c.isNull(6)) null else LocalDate.parse(c.getString(6))
-                    if (!isDue(date, start, end, frequency, interval, weekdays)) continue
+                    if (!recurrenceIsDue(date, start, end, frequency, interval, weekdays)) continue
                     val exists = db.rawQuery("SELECT 1 FROM recurrence_occurrences WHERE rule_id=? AND day=?", arrayOf(ruleId, day)).use { it.moveToFirst() }
                     if (exists) continue
                     val taskId = DailyTaskRepository(helper).addFromTemplate(templateId, day)
@@ -145,31 +145,6 @@ class ExecutionRepository(private val helper: LiveManagerDatabase) {
         return created
     }
 
-    private fun isDue(date: LocalDate, start: LocalDate, end: LocalDate?, frequency: String, interval: Int, weekdays: Set<Int>): Boolean {
-        if (date.isBefore(start) || (end != null && date.isAfter(end))) return false
-        val days = ChronoUnit.DAYS.between(start, date)
-        return when (frequency) {
-            "daily" -> days % interval == 0L
-            "workdays" -> if (weekdays.isEmpty()) date.dayOfWeek.value <= 5 else date.dayOfWeek.value in weekdays
-            "weekly" -> {
-                val selectedDays = if (weekdays.isEmpty()) setOf(start.dayOfWeek.value) else weekdays
-                val startWeek = start.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
-                val currentWeek = date.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
-                date.dayOfWeek.value in selectedDays && ChronoUnit.WEEKS.between(startWeek, currentWeek) % interval == 0L
-            }
-            "monthly" -> {
-                val targetDay = minOf(start.dayOfMonth, date.lengthOfMonth())
-                date.dayOfMonth == targetDay && ChronoUnit.MONTHS.between(start.withDayOfMonth(1), date.withDayOfMonth(1)) % interval == 0L
-            }
-            "every_n_days" -> days % interval == 0L
-            "every_n_weeks" -> days % (7L * interval) == 0L
-            "every_n_months" -> {
-                val targetDay = minOf(start.dayOfMonth, date.lengthOfMonth())
-                date.dayOfMonth == targetDay && ChronoUnit.MONTHS.between(start.withDayOfMonth(1), date.withDayOfMonth(1)) % interval == 0L
-            }
-            else -> false
-        }
-    }
 
     fun startTimer(taskId: String): String {
         val id = UUID.randomUUID().toString()
@@ -201,4 +176,28 @@ data class Subtask(val id: String, val name: String, val completed: Boolean)
 data class SideTask(val id: String, val name: String, val status: String, val temporary: Boolean)
 
 private fun requiredExecutionName(name: String): String = name.trim().also { require(it.isNotEmpty()) { "الاسم مطلوب" } }
-private fun validTime(value: String): String = LocalTime.parse(value).toString().let { if (it.length == 5) it else it.substring(0, 5) }
+private fun validTime(value: String): String = LocalTime.parse(value).toString().let { if (it.length == 5) it else it.substring(0, 5)
+
+}
+
+/** Pure calendar rule evaluation shared by execution and local unit tests. */
+internal fun recurrenceIsDue(date: LocalDate, start: LocalDate, end: LocalDate?, frequency: String, interval: Int, weekdays: Set<Int>): Boolean {
+    if (date.isBefore(start) || (end != null && date.isAfter(end)) || interval < 1) return false
+    val days = ChronoUnit.DAYS.between(start, date)
+    return when (frequency) {
+        "daily", "every_n_days" -> days % interval == 0L
+        "workdays" -> if (weekdays.isEmpty()) date.dayOfWeek.value <= 5 else date.dayOfWeek.value in weekdays
+        "weekly" -> {
+            val selectedDays = if (weekdays.isEmpty()) setOf(start.dayOfWeek.value) else weekdays
+            val startWeek = start.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+            val currentWeek = date.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+            date.dayOfWeek.value in selectedDays && ChronoUnit.WEEKS.between(startWeek, currentWeek) % interval == 0L
+        }
+        "monthly", "every_n_months" -> {
+            val targetDay = minOf(start.dayOfMonth, date.lengthOfMonth())
+            date.dayOfMonth == targetDay && ChronoUnit.MONTHS.between(start.withDayOfMonth(1), date.withDayOfMonth(1)) % interval == 0L
+        }
+        "every_n_weeks" -> days % (7L * interval) == 0L
+        else -> false
+    }
+}
