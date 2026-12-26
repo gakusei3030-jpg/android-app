@@ -690,10 +690,11 @@ class MainActivity : Activity() {
     }
 
     private fun promptRecurrence(templateId: String) {
-        val labels = arrayOf("يوميًا", "أيام العمل", "أسبوعيًا", "شهريًا")
-        val values = arrayOf("daily", "workdays", "weekly", "monthly")
+        val labels = arrayOf("يوميًا", "كل يومين", "أيام العمل", "أسبوعيًا", "كل أسبوعين", "شهريًا", "كل شهرين")
+        val values = arrayOf("daily", "every_n_days", "workdays", "weekly", "every_n_weeks", "monthly", "every_n_months")
+        val intervals = intArrayOf(1, 2, 1, 1, 2, 1, 2)
         AlertDialog.Builder(this).setTitle("تكرار المهمة").setItems(labels) { _, which ->
-            perform("تم إعداد التكرار") { executionRepository.setRecurrence(templateId, values[which]) }
+            perform("تم إعداد التكرار") { executionRepository.setRecurrence(templateId, values[which], intervals[which]) }
             showLibrary()
         }.setNegativeButton("إلغاء", null).show()
     }
