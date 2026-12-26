@@ -1017,8 +1017,10 @@ fun greet() = "Hello"
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode == RESULT_OK && requestCode == REQUEST_BACKUP_EXPORT) {
             val uri = data?.data ?: return
-            perform("تم تصدير النسخة الاحتياطية") { DatabaseBackupManager(this, database).export(uri) }
+            val result = runCatching { DatabaseBackupManager(this, database).export(uri) }
             showLibrary()
+            result.onSuccess { status.text = "تم تصدير النسخة الاحتياطية بنجاح." }
+                .onFailure { status.text = "تعذر تصدير النسخة: " + (it.message ?: "خطأ غير معروف") }
             return
         }
         if (resultCode == RESULT_OK && requestCode == REQUEST_BACKUP_RESTORE) {
@@ -1027,8 +1029,10 @@ fun greet() = "Hello"
                 .setMessage("ستُستبدل بيانات Live Manager الحالية بمحتوى النسخة المختارة. سيجري فحص الملف أولًا، والاحتفاظ بنسخة رجوع أثناء الاستعادة.")
                 .setNegativeButton("إلغاء", null)
                 .setPositiveButton("استعادة") { _, _ ->
-                    perform("تمت استعادة النسخة الاحتياطية") { DatabaseBackupManager(this, database).restore(uri) }
+                    val result = runCatching { DatabaseBackupManager(this, database).restore(uri) }
                     showToday()
+                    result.onSuccess { status.text = "تمت استعادة النسخة الاحتياطية بنجاح." }
+                        .onFailure { status.text = "تعذرت الاستعادة: " + (it.message ?: "خطأ غير معروف") }
                 }.show()
             return
         }
