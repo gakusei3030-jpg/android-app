@@ -1,7 +1,6 @@
 package com.livemanager.app
 
 import android.net.Uri
-import android.content.Intent
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -132,11 +131,6 @@ class SafProviderInstrumentedTest {
     }
 
     private fun clearDocuments() {
-        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
-            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
-        val testPackage = instrumentation.context.packageName
-        instrumentation.context.grantUriPermission(testPackage, treeUri, flags)
-        instrumentation.context.grantUriPermission(context.packageName, treeUri, flags)
         val root = DocumentFile.fromTreeUri(context, treeUri) ?: return
         root.listFiles().forEach { it.delete() }
     }
