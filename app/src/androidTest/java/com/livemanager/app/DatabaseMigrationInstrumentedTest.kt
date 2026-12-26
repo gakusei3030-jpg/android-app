@@ -50,7 +50,10 @@ class DatabaseMigrationInstrumentedTest {
                 "migrations/003_planning_journal.sql"
             ).forEach { asset ->
                 val sql = context.assets.open(asset).bufferedReader().use { it.readText() }
-                sql.split(';').map(String::trim).filter(String::isNotEmpty).forEach(old::execSQL)
+                sql.split(';').map(String::trim)
+                    .filter(String::isNotEmpty)
+                    .filterNot { it.startsWith("PRAGMA foreign_keys", ignoreCase = true) }
+                    .forEach(old::execSQL)
             }
             old.execSQL("INSERT INTO projects(id,name) VALUES('project-v3','مشروع قديم')")
             old.execSQL("INSERT INTO task_templates(id,project_id,name) VALUES('template-v3','project-v3','قالب قديم')")
