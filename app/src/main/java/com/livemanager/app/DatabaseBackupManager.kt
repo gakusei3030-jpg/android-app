@@ -82,6 +82,13 @@ class DatabaseBackupManager(
             }
             val version = db.rawQuery("PRAGMA user_version", null).use { if (it.moveToFirst()) it.getInt(0) else -1 }
             require(version in 1..SUPPORTED_DATABASE_VERSION) { "إصدار قاعدة البيانات غير مدعوم" }
+            val ledgerVersion = db.rawQuery("SELECT COALESCE(MAX(version),0) FROM schema_migrations", null).use {
+                if (it.moveToFirst()) it.getInt(0) else 0
+            }
+            require(ledgerVersion in 1..SUPPORTED_DATABASE_VERSION) { "سجل ترحيلات قاعدة البيانات غير مدعوم" }
+            db.rawQuery("PRAGMA foreign_key_check", null).use {
+                require(it.count == 0) { "تحتوي النسخة على ارتباطات قاعدة بيانات غير سليمة" }
+            }
             listOf("categories", "daily_tasks", "schema_migrations").forEach { table ->
                 db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use {
                     require(it.moveToFirst()) { "الملف المحدد ليس نسخة Live Manager صالحة" }
