@@ -13,7 +13,7 @@ class AndroidSqlAssetTests(unittest.TestCase):
         db = sqlite3.connect(":memory:")
         db.executescript((ASSETS / "schema.sql").read_text(encoding="utf-8"))
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        self.assertTrue({"daily_tasks", "recurrence_rules", "timer_sessions", "subtasks", "daily_side_tasks", "knowledge_pages", "knowledge_groups", "knowledge_tags", "knowledge_links", "journal_sync_files"} <= tables)
+        self.assertTrue({"daily_tasks", "recurrence_rules", "timer_sessions", "subtasks", "daily_side_tasks", "knowledge_pages", "knowledge_groups", "knowledge_tags", "knowledge_links", "knowledge_entity_links", "journal_sync_files"} <= tables)
         self.assertEqual(db.execute("SELECT value FROM app_settings WHERE key='auto_complete_quantitative'").fetchone()[0], "1")
         db.close()
 
@@ -48,7 +48,7 @@ class AndroidSqlAssetTests(unittest.TestCase):
         db.executescript((ASSETS / "migrations" / "004_knowledge.sql").read_text(encoding="utf-8"))
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         self.assertTrue({"project_plans", "plan_stages", "plan_steps", "journal_entries", "journal_templates",
-                         "knowledge_pages", "knowledge_groups", "knowledge_tags", "knowledge_links", "journal_sync_files"} <= tables)
+                         "knowledge_pages", "knowledge_groups", "knowledge_tags", "knowledge_links", "knowledge_entity_links", "journal_sync_files"} <= tables)
         self.assertIn("plan_step_id", {r[1] for r in db.execute("PRAGMA table_info(daily_tasks)")})
         self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
         db.close()
