@@ -192,11 +192,57 @@ class MainActivity : Activity() {
         val backlinks = knowledgeRepository.backlinks(pageId)
         if (backlinks.isEmpty()) page.addView(label("لا توجد صفحات تشير إلى هذه الصفحة."))
         backlinks.forEach { source -> page.addView(actionButton(source.title) { showKnowledgePage(source.id) }) }
+        page.addView(section("الارتباطات مع بقية التطبيق"))
+        val entityLinks = knowledgeRepository.entityLinks(pageId)
+        if (entityLinks.isEmpty()) page.addView(label("لا توجد ارتباطات بعد."))
+        entityLinks.forEach { link ->
+            val typeLabel = when(link.type) {
+                "project" -> "مشروع"
+                "journal" -> "يومية"
+                "task_template" -> "قالب مهمة"
+                else -> "مهمة يومية"
+            }
+            page.addView(actionButton("$typeLabel: ${link.label} · إزالة الارتباط") {
+                perform("تمت إزالة الارتباط") { knowledgeRepository.unlinkEntity(pageId, link.type, link.entityId) }
+                showKnowledgePage(pageId)
+            })
+        }
+        page.addView(actionButton("ربط بمشروع") { promptKnowledgeEntityLink(pageId, "project") })
+        page.addView(actionButton("ربط بتدوينة") { promptKnowledgeEntityLink(pageId, "journal") })
+        page.addView(actionButton("ربط بقالب مهمة") { promptKnowledgeEntityLink(pageId, "task_template") })
+        page.addView(actionButton("ربط بمهمة اليوم") { promptKnowledgeEntityLink(pageId, "daily_task") })
         page.addView(actionButton("حذف الصفحة") {
             AlertDialog.Builder(this).setTitle("حذف الصفحة؟").setMessage("ستبقى الروابط إليها محفوظة كروابط غير محلولة.")
                 .setNegativeButton("إلغاء", null).setPositiveButton("حذف") { _, _ -> knowledgeRepository.deletePage(pageId); showKnowledge() }.show()
         })
         status.text = "آخر تحديث: " + item.updatedAt
+    }
+
+    private fun promptKnowledgeEntityLink(pageId:String,type:String) {
+        val choices:List<Pair<String,String>> = when(type) {
+            "project" -> projectRepository.listActive().map { it.id to it.name }
+            "journal" -> journalRepository.search("").map { it.id to (it.title + " · " + it.date) }
+            "task_template" -> templateRepository.listActive().map { it.id to it.name }
+            "daily_task" -> dailyRepository.listForDay(LocalDate.now().toString()).map { it.id to it.name }
+            else -> emptyList()
+        }
+        if(choices.isEmpty()) {
+            status.text = "لا توجد عناصر متاحة للربط في هذا القسم."
+            return
+        }
+        val picker=spinner(choices.map { it.second })
+        val title=when(type) {
+            "project" -> "اختر مشروعًا"
+            "journal" -> "اختر تدوينة"
+            "task_template" -> "اختر قالب مهمة"
+            else -> "اختر مهمة اليوم"
+        }
+        AlertDialog.Builder(this).setTitle(title).setView(picker)
+            .setNegativeButton("إلغاء",null).setPositiveButton("ربط") { _,_ ->
+                val selected=choices.getOrNull(picker.selectedItemPosition) ?: return@setPositiveButton
+                perform("تم ربط العنصر بالصفحة") { knowledgeRepository.linkEntity(pageId,type,selected.first) }
+                showKnowledgePage(pageId)
+            }.show()
     }
 
     private fun promptKnowledgeGroup() {
