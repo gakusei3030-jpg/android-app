@@ -1021,7 +1021,7 @@ fun greet() = "Hello"
                     status.text = "المزامنة: تصدير ${sync.exported}، استيراد ${sync.imported}، تحديث من الملفات ${sync.updatedFromFiles}، تعارضات ${sync.conflicts.size}، ملفات مفقودة ${sync.missingFiles.size}"
                     if (sync.conflicts.isNotEmpty() || sync.missingFiles.isNotEmpty()) {
                         AlertDialog.Builder(this).setTitle(t("تحتاج المزامنة إلى مراجعة"))
-                            .setMessage("لم يتم استبدال الملفات المتعارضة أو المفقودة تلقائيًا.\n" +
+                            .setMessage(t("لم يتم استبدال الملفات المتعارضة أو المفقودة تلقائيًا.\n") +
                                 (sync.conflicts.take(8).joinToString("\n").ifBlank { "لا توجد تعارضات" }) +
                                 if (sync.missingFiles.isEmpty()) "" else t("\nملفات مفقودة:\n") + sync.missingFiles.take(8).joinToString("\n"))
                             .setPositiveButton(t("حسنًا"), null).show()
