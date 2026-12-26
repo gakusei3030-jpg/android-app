@@ -28,6 +28,13 @@ import java.time.LocalDate
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 
+private class LocalizedStatusTextView(context: Context) : TextView(context) {
+    override fun setText(text: CharSequence?, type: BufferType?) {
+        val source = text?.toString()
+        super.setText(source?.let { UiText.translate(context, it) }, type)
+    }
+}
+
 class MainActivity : ComponentActivity() {
     private lateinit var database: LiveManagerDatabase
     private lateinit var categoryRepository: CategoryRepository
@@ -112,7 +119,7 @@ class MainActivity : ComponentActivity() {
             })
         }
         root.addView(taskNavigation)
-        status = TextView(this).apply { textSize = 14f }
+        status = LocalizedStatusTextView(this).apply { textSize = 14f }
         root.addView(status)
         val scroll = ScrollView(this)
         page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_LOCALE }
@@ -164,9 +171,9 @@ class MainActivity : ComponentActivity() {
                 page.addView(actionButton("إعادة تسمية المجموعة") { promptRenameKnowledgeGroup(group) })
                 page.addView(actionButton("نقل المجموعة") { promptMoveKnowledgeGroup(group) })
                 page.addView(actionButton("حذف المجموعة مع الاحتفاظ بالصفحات") {
-                    AlertDialog.Builder(this).setTitle("حذف المجموعة؟")
-                        .setMessage("ستبقى صفحاتها وصفحات مجموعاتها الفرعية محفوظة، وستُنقل إلى المستوى الأعلى.")
-                        .setNegativeButton("إلغاء", null).setPositiveButton("حذف") { _, _ ->
+                    AlertDialog.Builder(this).setTitle(t("حذف المجموعة؟"))
+                        .setMessage(t("ستبقى صفحاتها وصفحات مجموعاتها الفرعية محفوظة، وستُنقل إلى المستوى الأعلى."))
+                        .setNegativeButton(t("إلغاء"), null).setPositiveButton(t("حذف")) { _, _ ->
                             perform("تم حذف المجموعة") { check(knowledgeRepository.deleteGroup(group.id)) }
                             showKnowledge(search.text.toString())
                         }.show()
@@ -226,8 +233,8 @@ class MainActivity : ComponentActivity() {
         page.addView(actionButton("ربط بقالب مهمة") { promptKnowledgeEntityLink(pageId, "task_template") })
         page.addView(actionButton("ربط بمهمة اليوم") { promptKnowledgeEntityLink(pageId, "daily_task") })
         page.addView(actionButton("حذف الصفحة") {
-            AlertDialog.Builder(this).setTitle("حذف الصفحة؟").setMessage("ستبقى الروابط إليها محفوظة كروابط غير محلولة.")
-                .setNegativeButton("إلغاء", null).setPositiveButton("حذف") { _, _ -> knowledgeRepository.deletePage(pageId); showKnowledge() }.show()
+            AlertDialog.Builder(this).setTitle(t("حذف الصفحة؟")).setMessage(t("ستبقى الروابط إليها محفوظة كروابط غير محلولة."))
+                .setNegativeButton(t("إلغاء"), null).setPositiveButton(t("حذف")) { _, _ -> knowledgeRepository.deletePage(pageId); showKnowledge() }.show()
         })
         status.text = "آخر تحديث: " + item.updatedAt
     }
@@ -252,7 +259,7 @@ class MainActivity : ComponentActivity() {
             else -> "اختر مهمة اليوم"
         }
         AlertDialog.Builder(this).setTitle(title).setView(picker)
-            .setNegativeButton("إلغاء",null).setPositiveButton("ربط") { _,_ ->
+            .setNegativeButton(t("إلغاء"),null).setPositiveButton(t("ربط")) { _,_ ->
                 val selected=choices.getOrNull(picker.selectedItemPosition) ?: return@setPositiveButton
                 perform("تم ربط العنصر بالصفحة") { knowledgeRepository.linkEntity(pageId,type,selected.first) }
                 showKnowledgePage(pageId)
@@ -261,13 +268,13 @@ class MainActivity : ComponentActivity() {
 
     private fun promptKnowledgeGroup() {
         val name = input("اسم المجموعة")
-        AlertDialog.Builder(this).setTitle("مجموعة جديدة").setView(name).setNegativeButton("إلغاء", null)
-            .setPositiveButton("حفظ") { _, _ -> perform("تم إنشاء المجموعة") { knowledgeRepository.createGroup(name.text.toString()) }; showKnowledge() }.show()
+        AlertDialog.Builder(this).setTitle(t("مجموعة جديدة")).setView(name).setNegativeButton(t("إلغاء"), null)
+            .setPositiveButton(t("حفظ")) { _, _ -> perform("تم إنشاء المجموعة") { knowledgeRepository.createGroup(name.text.toString()) }; showKnowledge() }.show()
     }
     private fun promptRenameKnowledgeGroup(group: KnowledgeGroup) {
         val name = input("اسم المجموعة").apply { setText(group.name) }
-        AlertDialog.Builder(this).setTitle("إعادة تسمية المجموعة").setView(name)
-            .setNegativeButton("إلغاء", null).setPositiveButton("حفظ") { _, _ ->
+        AlertDialog.Builder(this).setTitle(t("إعادة تسمية المجموعة")).setView(name)
+            .setNegativeButton(t("إلغاء"), null).setPositiveButton(t("حفظ")) { _, _ ->
                 perform("تم تحديث اسم المجموعة") { check(knowledgeRepository.renameGroup(group.id, name.text.toString())) }
                 showKnowledge()
             }.show()
@@ -276,8 +283,8 @@ class MainActivity : ComponentActivity() {
     private fun promptMoveKnowledgeGroup(group: KnowledgeGroup) {
         val candidates = knowledgeRepository.listGroups().filter { it.id != group.id }
         val picker = spinner(listOf("المستوى الأعلى") + candidates.map { it.name })
-        AlertDialog.Builder(this).setTitle("نقل المجموعة").setMessage("يمكن نقلها إلى المستوى الأعلى أو إلى مجموعة أخرى.")
-            .setView(picker).setNegativeButton("إلغاء", null).setPositiveButton("نقل") { _, _ ->
+        AlertDialog.Builder(this).setTitle(t("نقل المجموعة")).setMessage(t("يمكن نقلها إلى المستوى الأعلى أو إلى مجموعة أخرى."))
+            .setView(picker).setNegativeButton(t("إلغاء"), null).setPositiveButton(t("نقل")) { _, _ ->
                 val parentId = candidates.getOrNull(picker.selectedItemPosition - 1)?.id
                 perform("تم نقل المجموعة") { knowledgeRepository.moveGroup(group.id, parentId) }
                 showKnowledge()
@@ -293,8 +300,8 @@ class MainActivity : ComponentActivity() {
         val (editor, body) = buildMarkdownEditor(item?.markdown ?: "")
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(title); addView(groupPicker); addView(tags); addView(editor) }
         val scroll = ScrollView(this).apply { addView(content) }
-        AlertDialog.Builder(this).setTitle(if (item == null) "صفحة معرفة جديدة" else "تعديل صفحة المعرفة").setView(scroll)
-            .setNegativeButton("إلغاء", null).setPositiveButton("حفظ") { _, _ ->
+        AlertDialog.Builder(this).setTitle(t(if (item == null) "صفحة معرفة جديدة" else "تعديل صفحة المعرفة")).setView(scroll)
+            .setNegativeButton(t("إلغاء"), null).setPositiveButton(t("حفظ")) { _, _ ->
                 perform("تم حفظ الصفحة") {
                     knowledgeRepository.savePage(title.text.toString(), body.text.toString(), item?.id,
                         groups.getOrNull(groupPicker.selectedItemPosition - 1)?.id,
@@ -357,7 +364,7 @@ fun greet() = "Hello"
         val content = TextView(this).apply { textSize = 15f; setPadding(dp(12), dp(12), dp(12), dp(12)); typeface = regularTypeface }
         markdownRenderer().setMarkdown(content, guide)
         val scroll = ScrollView(this).apply { addView(content) }
-        AlertDialog.Builder(this).setTitle("دليل Markdown").setView(scroll).setPositiveButton("إغلاق", null).show()
+        AlertDialog.Builder(this).setTitle(t("دليل Markdown")).setView(scroll).setPositiveButton(t("إغلاق"), null).show()
     }
 
     private fun buildMarkdownEditor(initial: String): Pair<LinearLayout, EditText> {
@@ -402,7 +409,7 @@ fun greet() = "Hello"
                     "جدول", "خط فاصل", "قائمة متداخلة", "حاشية سفلية", "قائمة تعريف",
                     "معرّف عنوان", "نص سفلي", "نص علوي", "رابط داخلي", "رمز تعبيري", "محارف هروب"
                 )
-                AlertDialog.Builder(this@MainActivity).setTitle("أدوات Markdown الإضافية").setItems(advanced) { _, choice ->
+                AlertDialog.Builder(this@MainActivity).setTitle(t("أدوات Markdown الإضافية")).setItems(advanced.map(::t).toTypedArray()) { _, choice ->
                     when (choice) {
                         0 -> insert("~~", "~~")
                         1 -> insert("[", "](https://)")
@@ -410,7 +417,7 @@ fun greet() = "Hello"
                         3 -> insert("\u0060", "\u0060")
                         4 -> {
                             val languages = arrayOf("kotlin", "java", "python", "javascript", "json", "sql", "bash", "text")
-                            AlertDialog.Builder(this@MainActivity).setTitle("لغة كتلة الكود").setItems(languages) { _, language ->
+                            AlertDialog.Builder(this@MainActivity).setTitle(t("لغة كتلة الكود")).setItems(languages) { _, language ->
                                 insert("\u0060\u0060\u0060" + languages[language] + "\n", "\n\u0060\u0060\u0060")
                             }.show()
                         }
@@ -627,8 +634,8 @@ fun greet() = "Hello"
         page.addView(actionButton("اقتراح الخطوة التالية لليوم") {
             val suggestion = planningRepository.suggestNextStep(planId, LocalDate.now().toString())
             if (suggestion == null) status.text = "لا توجد خطوة مناسبة ضمن الحدود اليومية المحددة"
-            else AlertDialog.Builder(this).setTitle("الخطوة المقترحة").setMessage(suggestion.name)
-                .setNegativeButton("ليس الآن", null).setPositiveButton("أضفها إلى اليوم") { _, _ ->
+            else AlertDialog.Builder(this).setTitle(t("الخطوة المقترحة")).setMessage(suggestion.name)
+                .setNegativeButton(t("ليس الآن"), null).setPositiveButton(t("أضفها إلى اليوم")) { _, _ ->
                     perform("أضيفت الخطوة إلى اليوم") { planningRepository.addStepToDay(suggestion.id, LocalDate.now().toString()) }
                     showPlan(planId)
                 }.show()
@@ -661,15 +668,15 @@ fun greet() = "Hello"
         val inputs = fields.map { (hint, value) -> multiInput(hint).apply { setText(value); minLines = 1; maxLines = 3 } }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; inputs.forEach { addView(it) } }
         val scroll = ScrollView(this).apply { addView(content) }
-        AlertDialog.Builder(this).setTitle("تفاصيل خطة المشروع").setView(scroll).setNegativeButton("إلغاء", null)
-            .setPositiveButton("حفظ") { _, _ -> perform("تم حفظ الخطة") { planningRepository.savePlan(projectId, inputs[0].text.toString(), inputs[1].text.toString(), inputs[2].text.toString(), inputs[3].text.toString(), inputs[4].text.toString(), inputs[5].text.toString(), inputs[6].text.toString(), inputs[7].text.toString(), inputs[8].text.toString()) }; showPlanning() }.show()
+        AlertDialog.Builder(this).setTitle(t("تفاصيل خطة المشروع")).setView(scroll).setNegativeButton(t("إلغاء"), null)
+            .setPositiveButton(t("حفظ")) { _, _ -> perform("تم حفظ الخطة") { planningRepository.savePlan(projectId, inputs[0].text.toString(), inputs[1].text.toString(), inputs[2].text.toString(), inputs[3].text.toString(), inputs[4].text.toString(), inputs[5].text.toString(), inputs[6].text.toString(), inputs[7].text.toString(), inputs[8].text.toString()) }; showPlanning() }.show()
     }
 
     private fun promptPlanStage(planId: String) {
         val name = input("اسم المرحلة"); val description = multiInput("وصف المرحلة")
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(name); addView(description) }
-        AlertDialog.Builder(this).setTitle("مرحلة جديدة").setView(box).setNegativeButton("إلغاء", null)
-            .setPositiveButton("حفظ") { _, _ -> perform("تمت إضافة المرحلة") { planningRepository.addStage(planId, name.text.toString(), description.text.toString()) }; showPlan(planId) }.show()
+        AlertDialog.Builder(this).setTitle(t("مرحلة جديدة")).setView(box).setNegativeButton(t("إلغاء"), null)
+            .setPositiveButton(t("حفظ")) { _, _ -> perform("تمت إضافة المرحلة") { planningRepository.addStage(planId, name.text.toString(), description.text.toString()) }; showPlan(planId) }.show()
     }
 
     private fun promptPlanStep(stageId: String, planId: String, step: PlanStep? = null) {
@@ -678,8 +685,8 @@ fun greet() = "Hello"
         val minutes = input("الوقت المتوقع بالدقائق (اختياري)").apply { setText(step?.estimatedMinutes?.toString() ?: "") }
         val notes = multiInput("ملاحظات").apply { setText(step?.notes ?: "") }
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(title); addView(description); addView(minutes); addView(notes) }
-        AlertDialog.Builder(this).setTitle(if (step == null) "خطوة جديدة" else "تعديل الخطوة").setView(box).setNegativeButton("إلغاء", null)
-            .setPositiveButton("حفظ") { _, _ -> perform("تم حفظ الخطوة") {
+        AlertDialog.Builder(this).setTitle(t(if (step == null) "خطوة جديدة" else "تعديل الخطوة")).setView(box).setNegativeButton(t("إلغاء"), null)
+            .setPositiveButton(t("حفظ")) { _, _ -> perform("تم حفظ الخطوة") {
                 val mins = minutes.text.toString().toIntOrNull()
                 if (step == null) planningRepository.addStep(stageId, title.text.toString(), description.text.toString(), mins)
                 else check(planningRepository.updateStep(step.id, title.text.toString(), description.text.toString(), mins, notes.text.toString()))
@@ -690,8 +697,8 @@ fun greet() = "Hello"
         val steps = input("أقصى عدد خطوات يوميًا").apply { setText("3") }
         val minutes = input("أقصى وقت بالدقائق").apply { setText("90") }
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(steps); addView(minutes) }
-        AlertDialog.Builder(this).setTitle("حدود الاقتراح اليومي").setView(box).setNegativeButton("إلغاء", null)
-            .setPositiveButton("حفظ") { _, _ -> perform("تم حفظ الحدود") {
+        AlertDialog.Builder(this).setTitle(t("حدود الاقتراح اليومي")).setView(box).setNegativeButton(t("إلغاء"), null)
+            .setPositiveButton(t("حفظ")) { _, _ -> perform("تم حفظ الحدود") {
                 val stepLimit = steps.text.toString().toIntOrNull() ?: error("أدخل عدد خطوات صحيحًا")
                 val minuteLimit = minutes.text.toString().toIntOrNull() ?: error("أدخل وقتًا صحيحًا")
                 planningRepository.setDailyLimits(stepLimit, minuteLimit)
@@ -750,8 +757,8 @@ fun greet() = "Hello"
             results.addView(actionButton("تعديل التدوينة") { promptJournal(entry, null) })
             results.addView(actionButton("حفظ كقالب") { promptJournalTemplate(null, entry.title, entry.markdown) })
             results.addView(actionButton("حذف التدوينة") {
-                AlertDialog.Builder(this).setMessage("حذف هذه التدوينة؟").setNegativeButton("إلغاء", null)
-                    .setPositiveButton("حذف") { _, _ -> journalRepository.delete(entry.id); showJournal() }.show()
+                AlertDialog.Builder(this).setMessage(t("حذف هذه التدوينة؟")).setNegativeButton(t("إلغاء"), null)
+                    .setPositiveButton(t("حذف")) { _, _ -> journalRepository.delete(entry.id); showJournal() }.show()
             })
         }
     }
@@ -774,8 +781,8 @@ fun greet() = "Hello"
         formatBar.addView(actionButton("قائمة") { body.text.insert(body.selectionStart.coerceAtLeast(0), "- ") })
         formatBar.addView(actionButton("مربع مهمة") { body.text.insert(body.selectionStart.coerceAtLeast(0), "- [ ] ") })
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(title); addView(projectPicker); addView(taskPicker); addView(dailyTaskPicker); addView(markdownEditor) }
-        AlertDialog.Builder(this).setTitle(if (entry == null) "تدوينة جديدة" else "تعديل التدوينة").setView(box).setNegativeButton("إلغاء", null)
-            .setPositiveButton("حفظ") { _, _ ->
+        AlertDialog.Builder(this).setTitle(t(if (entry == null) "تدوينة جديدة" else "تعديل التدوينة")).setView(box).setNegativeButton(t("إلغاء"), null)
+            .setPositiveButton(t("حفظ")) { _, _ ->
                 val projectId = projects.getOrNull(projectPicker.selectedItemPosition - 1)?.id
                 val templateId = templates.getOrNull(taskPicker.selectedItemPosition - 1)?.id
                 val dailyTaskId = dailyTasks.getOrNull(dailyTaskPicker.selectedItemPosition - 1)?.id
@@ -792,8 +799,8 @@ fun greet() = "Hello"
         val name = input("اسم القالب").apply { setText(template?.name ?: initialName) }
         val (markdownEditor, body) = buildMarkdownEditor(template?.markdown ?: initialBody)
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(name); addView(markdownEditor) }
-        AlertDialog.Builder(this).setTitle("قالب تدوين").setView(box).setNegativeButton("إلغاء", null)
-            .setPositiveButton("حفظ") { _, _ -> perform("تم حفظ القالب") { journalRepository.saveTemplate(name.text.toString(), body.text.toString(), template?.id) }; showJournal() }.show()
+        AlertDialog.Builder(this).setTitle(t("قالب تدوين")).setView(box).setNegativeButton(t("إلغاء"), null)
+            .setPositiveButton(t("حفظ")) { _, _ -> perform("تم حفظ القالب") { journalRepository.saveTemplate(name.text.toString(), body.text.toString(), template?.id) }; showJournal() }.show()
     }
 
     private fun showHistory() {
@@ -844,10 +851,10 @@ fun greet() = "Hello"
     private fun promptForDailyTask() {
         val field = input("اسم المهمة")
         AlertDialog.Builder(this)
-            .setTitle("مهمة جديدة")
+            .setTitle(t("مهمة جديدة"))
             .setView(field)
-            .setNegativeButton("إلغاء", null)
-            .setPositiveButton("إضافة") { _, _ ->
+            .setNegativeButton(t("إلغاء"), null)
+            .setPositiveButton(t("إضافة")) { _, _ ->
                 perform("تمت إضافة المهمة") {
                     dailyRepository.addCustom(field.text.toString(), LocalDate.now().toString())
                 }
@@ -858,8 +865,8 @@ fun greet() = "Hello"
 
     private fun promptForAmount(task: DailyTask) {
         val field = input("الكمية المنجزة").apply { setText(task.actualAmount.toString()) }
-        AlertDialog.Builder(this).setTitle("تحديث الإنجاز").setView(field)
-            .setNegativeButton("إلغاء", null).setPositiveButton("حفظ") { _, _ ->
+        AlertDialog.Builder(this).setTitle(t("تحديث الإنجاز")).setView(field)
+            .setNegativeButton(t("إلغاء"), null).setPositiveButton(t("حفظ")) { _, _ ->
                 perform("تم تحديث الإنجاز") { executionRepository.updateQuantity(task.id, field.text.toString().toDouble()) }
                 showToday()
             }.show()
@@ -869,8 +876,8 @@ fun greet() = "Hello"
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), 0, dp(20), 0) }
         val start = input("وقت البداية (مثال 09:00)"); val end = input("وقت النهاية (مثال 10:00)")
         box.addView(start); box.addView(end)
-        AlertDialog.Builder(this).setTitle("موعد المهمة").setView(box).setNegativeButton("إلغاء", null)
-            .setPositiveButton("حفظ") { _, _ ->
+        AlertDialog.Builder(this).setTitle(t("موعد المهمة")).setView(box).setNegativeButton(t("إلغاء"), null)
+            .setPositiveButton(t("حفظ")) { _, _ ->
                 perform("تم حفظ الموعد") { executionRepository.setSchedule(taskId, start.text.toString(), end.text.toString()) }
                 showToday()
             }.show()
@@ -881,18 +888,18 @@ fun greet() = "Hello"
 
     private fun promptName(title: String, save: (String) -> Unit) {
         val field = input("الاسم")
-        AlertDialog.Builder(this).setTitle(title).setView(field).setNegativeButton("إلغاء", null)
-            .setPositiveButton("إضافة") { _, _ -> perform("تمت الإضافة") { save(field.text.toString()) }; showToday() }.show()
+        AlertDialog.Builder(this).setTitle(t(title)).setView(field).setNegativeButton(t("إلغاء"), null)
+            .setPositiveButton(t("إضافة")) { _, _ -> perform("تمت الإضافة") { save(field.text.toString()) }; showToday() }.show()
     }
 
     private fun promptRecurrence(templateId: String) {
         val labels = arrayOf("يوميًا", "كل يومين", "أيام العمل", "أسبوعيًا", "كل أسبوعين", "شهريًا", "كل شهرين")
         val values = arrayOf("daily", "every_n_days", "workdays", "weekly", "every_n_weeks", "monthly", "every_n_months")
         val intervals = intArrayOf(1, 2, 1, 1, 2, 1, 2)
-        AlertDialog.Builder(this).setTitle("تكرار المهمة").setItems(labels) { _, which ->
+        AlertDialog.Builder(this).setTitle(t("تكرار المهمة")).setItems(labels.map(::t).toTypedArray()) { _, which ->
             perform("تم إعداد التكرار") { executionRepository.setRecurrence(templateId, values[which], intervals[which]) }
             showLibrary()
-        }.setNegativeButton("إلغاء", null).show()
+        }.setNegativeButton(t("إلغاء"), null).show()
     }
 
     private fun formatDuration(seconds: Long): String = "%02d:%02d:%02d".format(seconds / 3600, (seconds % 3600) / 60, seconds % 60)
@@ -914,6 +921,8 @@ fun greet() = "Hello"
         parent.addView(row)
     }
 
+    private fun t(text: String): String = UiText.translate(this, text)
+
     private fun heading(text: String) = label(text).apply {
         textSize = 21f
         typeface = boldTypeface
@@ -927,7 +936,7 @@ fun greet() = "Hello"
     }
 
     private fun label(text: String) = TextView(this).apply {
-        this.text = text
+        this.text = t(text)
         textSize = 16f
         textDirection = View.TEXT_DIRECTION_LOCALE
         typeface = regularTypeface
@@ -935,7 +944,7 @@ fun greet() = "Hello"
     }
 
     private fun input(hintText: String) = EditText(this).apply {
-        hint = hintText
+        hint = t(hintText)
         textDirection = View.TEXT_DIRECTION_LOCALE
         typeface = regularTypeface
         setSingleLine(true)
@@ -953,13 +962,13 @@ fun greet() = "Hello"
     }
 
     private fun spinner(items: List<String>) = Spinner(this).apply {
-        adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_item, items).also {
+        adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_item, items.map(::t)).also {
             it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         }
     }
 
     private fun navButton(text: String, action: () -> Unit) = Button(this).apply {
-        this.text = text
+        this.text = t(text)
         typeface = mediumTypeface
         setOnClickListener { action() }
     }
@@ -972,10 +981,10 @@ fun greet() = "Hello"
 
     private fun weightedParams() = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
     private fun statusLabel(value: String) = when (value) {
-        "completed" -> "مكتملة"
-        "in_progress" -> "قيد التنفيذ"
-        "skipped" -> "مؤجلة"
-        else -> "معلقة"
+        "completed" -> t("مكتملة")
+        "in_progress" -> t("قيد التنفيذ")
+        "skipped" -> t("مؤجلة")
+        else -> t("معلقة")
     }
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
@@ -1011,11 +1020,11 @@ fun greet() = "Hello"
                 result.onSuccess { sync ->
                     status.text = "المزامنة: تصدير ${sync.exported}، استيراد ${sync.imported}، تحديث من الملفات ${sync.updatedFromFiles}، تعارضات ${sync.conflicts.size}، ملفات مفقودة ${sync.missingFiles.size}"
                     if (sync.conflicts.isNotEmpty() || sync.missingFiles.isNotEmpty()) {
-                        AlertDialog.Builder(this).setTitle("تحتاج المزامنة إلى مراجعة")
+                        AlertDialog.Builder(this).setTitle(t("تحتاج المزامنة إلى مراجعة"))
                             .setMessage("لم يتم استبدال الملفات المتعارضة أو المفقودة تلقائيًا.\n" +
                                 (sync.conflicts.take(8).joinToString("\n").ifBlank { "لا توجد تعارضات" }) +
                                 if (sync.missingFiles.isEmpty()) "" else "\nملفات مفقودة:\n" + sync.missingFiles.take(8).joinToString("\n"))
-                            .setPositiveButton("حسنًا", null).show()
+                            .setPositiveButton(t("حسنًا"), null).show()
                     }
                     showJournal()
                 }.onFailure { error ->
@@ -1038,10 +1047,10 @@ fun greet() = "Hello"
         }
         if (resultCode == RESULT_OK && requestCode == REQUEST_BACKUP_RESTORE) {
             val uri = data?.data ?: return
-            AlertDialog.Builder(this).setTitle("تأكيد استعادة النسخة")
-                .setMessage("ستُستبدل بيانات Live Manager الحالية بمحتوى النسخة المختارة. سيجري فحص الملف أولًا، والاحتفاظ بنسخة رجوع أثناء الاستعادة.")
-                .setNegativeButton("إلغاء", null)
-                .setPositiveButton("استعادة") { _, _ ->
+            AlertDialog.Builder(this).setTitle(t("تأكيد استعادة النسخة"))
+                .setMessage(t("ستُستبدل بيانات Live Manager الحالية بمحتوى النسخة المختارة. سيجري فحص الملف أولًا، والاحتفاظ بنسخة رجوع أثناء الاستعادة."))
+                .setNegativeButton(t("إلغاء"), null)
+                .setPositiveButton(t("استعادة")) { _, _ ->
                     val result = runCatching { DatabaseBackupManager(this, database).restore(uri) }
                     result.onSuccess {
                         showToday()
