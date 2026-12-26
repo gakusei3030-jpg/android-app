@@ -50,8 +50,32 @@ class KnowledgeRepository(private val helper:LiveManagerDatabase) {
         val db=helper.writableDatabase; val pageId=id?:UUID.randomUUID().toString(); val cleanTitle=knowledgeName(title)
         db.beginTransaction()
         try {
+            val oldTitle = if(id==null) null else db.rawQuery("SELECT title FROM knowledge_pages WHERE id=?",arrayOf(pageId)).use {
+                if(it.moveToFirst()) it.getString(0) else throw IllegalStateException("الصفحة غير موجودة")
+            }
             val values=ContentValues().apply{put("id",pageId);put("group_id",groupId);put("title",cleanTitle);put("body_markdown",markdown);put("updated_at",java.time.Instant.now().toString())}
-            if(id==null)db.insertOrThrow("knowledge_pages",null,values) else check(db.update("knowledge_pages",values,"id=?",arrayOf(id))==1){"الصفحة غير موجودة"}
+            if(id==null) db.insertOrThrow("knowledge_pages",null,values) else check(db.update("knowledge_pages",values,"id=?",arrayOf(id))==1){"الصفحة غير موجودة"}
+            if(oldTitle!=null && !oldTitle.equals(cleanTitle,true)) {
+                val incoming=mutableListOf<Pair<String,String>>()
+                db.rawQuery("SELECT source_page_id,target_title FROM knowledge_links WHERE target_page_id=?",arrayOf(pageId)).use { c ->
+                    while(c.moveToNext()) incoming += c.getString(0) to c.getString(1)
+                }
+                incoming.forEach { (sourceId,linkedTitle) ->
+                    val collision=db.rawQuery("SELECT 1 FROM knowledge_links WHERE source_page_id=? AND target_title=? COLLATE NOCASE",arrayOf(sourceId,cleanTitle)).use { it.moveToFirst() }
+                    if(collision) {
+                        db.update("knowledge_links",ContentValues().apply { put("target_page_id",pageId) },"source_page_id=? AND target_title=? COLLATE NOCASE",arrayOf(sourceId,cleanTitle))
+                        db.delete("knowledge_links","source_page_id=? AND target_title=?",arrayOf(sourceId,linkedTitle))
+                    } else {
+                        db.update("knowledge_links",ContentValues().apply { put("target_title",cleanTitle) },"source_page_id=? AND target_title=?",arrayOf(sourceId,linkedTitle))
+                    }
+                    val source=db.rawQuery("SELECT body_markdown FROM knowledge_pages WHERE id=?",arrayOf(sourceId)).use { c -> if(c.moveToFirst()) c.getString(0) else null }
+                    if(source!=null) {
+                        val targetPattern=Regex("\\[\\[\${Regex.escape(oldTitle)}(?=\\||\\]\\])",RegexOption.IGNORE_CASE)
+                        val rewritten=targetPattern.replace(source) { match -> "[[${cleanTitle}" }
+                        if(rewritten!=source) db.update("knowledge_pages",ContentValues().apply { put("body_markdown",rewritten);put("updated_at",java.time.Instant.now().toString()) },"id=?",arrayOf(sourceId))
+                    }
+                }
+            }
             db.delete("knowledge_page_tags","page_id=?",arrayOf(pageId))
             tags.map(String::trim).filter(String::isNotEmpty).distinctBy{it.lowercase()}.forEach { tag ->
                 val tagId=db.rawQuery("SELECT id FROM knowledge_tags WHERE name=? COLLATE NOCASE",arrayOf(tag)).use{if(it.moveToFirst())it.getString(0)else null}
