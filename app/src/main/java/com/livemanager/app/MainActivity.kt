@@ -29,7 +29,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 
 private class LocalizedStatusTextView(context: Context) : TextView(context) {
-    override fun setText(text: CharSequence?, type: BufferType?) {
+    override fun setText(text: CharSequence?, type: TextView.BufferType?) {
         val source = text?.toString()
         super.setText(source?.let { UiText.translate(context, it) }, type)
     }
@@ -258,7 +258,7 @@ class MainActivity : ComponentActivity() {
             "task_template" -> "اختر قالب مهمة"
             else -> "اختر مهمة اليوم"
         }
-        AlertDialog.Builder(this).setTitle(title).setView(picker)
+        AlertDialog.Builder(this).setTitle(t(title)).setView(picker)
             .setNegativeButton(t("إلغاء"),null).setPositiveButton(t("ربط")) { _,_ ->
                 val selected=choices.getOrNull(picker.selectedItemPosition) ?: return@setPositiveButton
                 perform("تم ربط العنصر بالصفحة") { knowledgeRepository.linkEntity(pageId,type,selected.first) }
@@ -951,7 +951,7 @@ fun greet() = "Hello"
     }
 
     private fun multiInput(hintText: String) = EditText(this).apply {
-        hint = hintText
+        hint = t(hintText)
         textDirection = View.TEXT_DIRECTION_LOCALE
         typeface = regularTypeface
         setSingleLine(false)
@@ -974,7 +974,7 @@ fun greet() = "Hello"
     }
 
     private fun actionButton(text: String, action: () -> Unit) = Button(this).apply {
-        this.text = text
+        this.text = t(text)
         typeface = mediumTypeface
         setOnClickListener { action() }
     }
