@@ -2,6 +2,8 @@ package com.livemanager.app
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.app.AlertDialog
 import android.graphics.Typeface
 import android.os.Bundle
@@ -591,6 +593,12 @@ fun greet() = "Hello"
             }
             renderJournalEntries(journalRepository.search(query.text.toString(), range?.first?.toString(), range?.second?.toString()))
         })
+        page.addView(actionButton("اختيار مجلد Markdown") {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+            startActivityForResult(intent, REQUEST_MARKDOWN_FOLDER)
+        })
+        page.addView(actionButton("مزامنة مجلد Markdown الآن") { syncJournalFolder() })
+        page.addView(actionButton("دليل Markdown") { showMarkdownGuide() })
         page.addView(actionButton("تدوينة جديدة") { promptJournal(null, null) })
         page.addView(section("قوالب التدوين"))
         page.addView(actionButton("إنشاء قالب") { promptJournalTemplate(null) })
@@ -844,6 +852,46 @@ fun greet() = "Hello"
         else -> "معلقة"
     }
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private companion object {
+        const val REQUEST_MARKDOWN_FOLDER = 4102
+    }
+
+    private fun syncJournalFolder() {
+        val uriText = getSharedPreferences("markdown_folder_sync", MODE_PRIVATE).getString("tree_uri", null)
+        if (uriText == null) {
+            status.text = "اختر مجلد Markdown أولًا."
+            return
+        }
+        runCatching { MarkdownFolderSync(this, database, journalRepository).sync(Uri.parse(uriText)) }
+            .onSuccess { result ->
+                status.text = "المزامنة: تصدير " + result.exported + "، استيراد " + result.imported +
+                    "، تحديث من الملفات " + result.updatedFromFiles + "، تعارضات " + result.conflicts.size +
+                    "، ملفات مفقودة " + result.missingFiles.size
+                if (result.conflicts.isNotEmpty() || result.missingFiles.isNotEmpty()) {
+                    AlertDialog.Builder(this).setTitle("تحتاج المزامنة إلى مراجعة")
+                        .setMessage("لم يتم استبدال الملفات المتعارضة أو المفقودة تلقائيًا.\n" +
+                            (result.conflicts.take(8).joinToString("\n").ifBlank { "لا توجد تعارضات" }) +
+                            if (result.missingFiles.isEmpty()) "" else "\nملفات مفقودة:\n" + result.missingFiles.take(8).joinToString("\n"))
+                        .setPositiveButton("حسنًا", null).show()
+                }
+                showJournal()
+            }
+            .onFailure { status.text = "تعذرت المزامنة: " + (it.message ?: "خطأ غير معروف") }
+    }
+
+    @Deprecated("Use the document picker result callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_MARKDOWN_FOLDER && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            runCatching { contentResolver.takePersistableUriPermission(uri, flags) }
+            getSharedPreferences("markdown_folder_sync", MODE_PRIVATE).edit().putString("tree_uri", uri.toString()).apply()
+            status.text = "تم ربط المجلد. اضغط مزامنة الآن لبدء المقارنة الآمنة."
+            showJournal()
+        }
+    }
 
     override fun onDestroy() {
         if (::database.isInitialized) database.close()
