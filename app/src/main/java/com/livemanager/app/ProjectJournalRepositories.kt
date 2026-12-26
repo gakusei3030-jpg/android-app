@@ -76,7 +76,12 @@ class JournalRepository(private val helper:LiveManagerDatabase) {
         val entryId=id?:UUID.randomUUID().toString();val values=ContentValues().apply{put("id",entryId);put("title",projectText(title));put("body_markdown",body);put("updated_at",java.time.Instant.now().toString());put("project_id",projectId);put("task_template_id",taskTemplateId);put("daily_task_id",dailyTaskId)}
         if(id==null)helper.writableDatabase.insertOrThrow("journal_entries",null,values)else check(helper.writableDatabase.update("journal_entries",values,"id=?",arrayOf(id))==1){"التدوينة غير موجودة"};return entryId
     }
-    fun search(query:String):List<JournalEntry>{val out=mutableListOf<JournalEntry>();val q=query.trim();val pat="%$q%";helper.readableDatabase.rawQuery("SELECT id,title,body_markdown,entry_date,project_id,task_template_id,daily_task_id FROM journal_entries WHERE ?='' OR title LIKE ? OR body_markdown LIKE ? ORDER BY entry_date DESC,updated_at DESC",arrayOf(q,pat,pat)).use{c->while(c.moveToNext())out+=JournalEntry(c.getString(0),c.getString(1),c.getString(2),c.getString(3),if(c.isNull(4))null else c.getString(4),if(c.isNull(5))null else c.getString(5),if(c.isNull(6))null else c.getString(6))};return out}
+    fun search(query:String,fromDay:String?=null,throughDay:String?=null):List<JournalEntry>{
+        val out=mutableListOf<JournalEntry>();val q=query.trim();val pat="%$q%"
+        helper.readableDatabase.rawQuery("SELECT id,title,body_markdown,entry_date,project_id,task_template_id,daily_task_id FROM journal_entries WHERE (?='' OR title LIKE ? OR body_markdown LIKE ?) AND (? IS NULL OR entry_date>=?) AND (? IS NULL OR entry_date<=?) ORDER BY entry_date DESC,updated_at DESC",
+            arrayOf(q,pat,pat,fromDay,fromDay,throughDay,throughDay)).use{c->while(c.moveToNext())out+=JournalEntry(c.getString(0),c.getString(1),c.getString(2),c.getString(3),if(c.isNull(4))null else c.getString(4),if(c.isNull(5))null else c.getString(5),if(c.isNull(6))null else c.getString(6))}
+        return out
+    }
     fun get(id:String):JournalEntry?=search("").firstOrNull{it.id==id}
     fun delete(id:String):Boolean=helper.writableDatabase.delete("journal_entries","id=?",arrayOf(id))==1
     fun saveTemplate(name:String,body:String,id:String?=null):String{val tid=id?:UUID.randomUUID().toString();val v=ContentValues().apply{put("id",tid);put("name",projectText(name));put("body_markdown",body);put("updated_at",java.time.Instant.now().toString())};if(id==null)helper.writableDatabase.insertOrThrow("journal_templates",null,v)else check(helper.writableDatabase.update("journal_templates",v,"id=?",arrayOf(id))==1);return tid}
