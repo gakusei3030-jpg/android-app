@@ -1023,7 +1023,7 @@ fun greet() = "Hello"
                         AlertDialog.Builder(this).setTitle(t("تحتاج المزامنة إلى مراجعة"))
                             .setMessage("لم يتم استبدال الملفات المتعارضة أو المفقودة تلقائيًا.\n" +
                                 (sync.conflicts.take(8).joinToString("\n").ifBlank { "لا توجد تعارضات" }) +
-                                if (sync.missingFiles.isEmpty()) "" else "\nملفات مفقودة:\n" + sync.missingFiles.take(8).joinToString("\n"))
+                                if (sync.missingFiles.isEmpty()) "" else t("\nملفات مفقودة:\n") + sync.missingFiles.take(8).joinToString("\n"))
                             .setPositiveButton(t("حسنًا"), null).show()
                     }
                     showJournal()
