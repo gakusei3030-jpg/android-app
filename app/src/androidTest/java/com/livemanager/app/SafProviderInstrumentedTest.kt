@@ -14,7 +14,8 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class SafProviderInstrumentedTest {
-    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrumentation.targetContext
     private val treeUri: Uri
         get() = DocumentsContract.buildTreeDocumentUri(TestDocumentsProvider.AUTHORITY, "root")
 
@@ -131,13 +132,12 @@ class SafProviderInstrumentedTest {
     }
 
     private fun clearDocuments() {
-        InstrumentationRegistry.getInstrumentation().context.grantUriPermission(
-            context.packageName,
-            treeUri,
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
-        )
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+        val testPackage = instrumentation.context.packageName
+        instrumentation.context.grantUriPermission(testPackage, treeUri, flags)
+        instrumentation.context.grantUriPermission(context.packageName, treeUri, flags)
         val root = DocumentFile.fromTreeUri(context, treeUri) ?: return
         root.listFiles().forEach { it.delete() }
     }
-
 }
