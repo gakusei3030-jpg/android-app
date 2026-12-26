@@ -46,7 +46,13 @@ class LiveManagerDatabase(context: Context) :
         appContext.assets.open(path).bufferedReader().use { it.readText() }
 
     private fun executeScript(db: SQLiteDatabase, script: String) {
-        script.split(';').map(String::trim).filter(String::isNotEmpty).forEach(db::execSQL)
+        script.split(';').map(String::trim)
+            .filter(String::isNotEmpty)
+            // Foreign keys are enabled in onConfigure, before SQLiteOpenHelper opens
+            // its creation transaction. Executing this PRAGMA inside onCreate's
+            // transaction is invalid on Android SQLite.
+            .filterNot { it.startsWith("PRAGMA foreign_keys", ignoreCase = true) }
+            .forEach(db::execSQL)
     }
 
     private companion object {
