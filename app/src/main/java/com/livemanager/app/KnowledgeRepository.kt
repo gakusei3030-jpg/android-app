@@ -70,7 +70,7 @@ class KnowledgeRepository(private val helper:LiveManagerDatabase) {
                     }
                     val source=db.rawQuery("SELECT body_markdown FROM knowledge_pages WHERE id=?",arrayOf(sourceId)).use { c -> if(c.moveToFirst()) c.getString(0) else null }
                     if(source!=null) {
-                        val targetPattern=Regex("\\[\\[\${Regex.escape(oldTitle)}(?=\\||\\]\\])",RegexOption.IGNORE_CASE)
+                        val targetPattern=Regex("\\[\\[${Regex.escape(oldTitle)}(?=\\||\\]\\])",RegexOption.IGNORE_CASE)
                         val rewritten=targetPattern.replace(source) { match -> "[[${cleanTitle}" }
                         if(rewritten!=source) db.update("knowledge_pages",ContentValues().apply { put("body_markdown",rewritten);put("updated_at",java.time.Instant.now().toString()) },"id=?",arrayOf(sourceId))
                     }
