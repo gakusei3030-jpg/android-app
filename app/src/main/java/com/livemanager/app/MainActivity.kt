@@ -48,7 +48,18 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         database = LiveManagerDatabase(this)
         categoryRepository = CategoryRepository(database)
-        projectRepository =     private fun buildShell() {
+        projectRepository = ProjectRepository(database)
+        templateRepository = TaskTemplateRepository(database)
+        dailyRepository = DailyTaskRepository(database)
+        executionRepository = ExecutionRepository(database)
+        planningRepository = ProjectPlanningRepository(database)
+        journalRepository = JournalRepository(database)
+        reportsRepository = ReportsRepository(database)
+        buildShell()
+        showToday()
+    }
+
+    private fun buildShell() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_LOCALE
@@ -118,20 +129,6 @@ class MainActivity : Activity() {
         page.addView(label(getString(R.string.knowledge_coming_soon)))
         page.addView(label(getString(R.string.knowledge_scope)))
         status.text = getString(R.string.knowledge_local_status)
-    }
-
-y { textSize = 14f }
-        root.addView(status)
-        val scroll = ScrollView(this)
-        page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_LOCALE
-        }
-        scroll.addView(page)
-        root.addView(scroll, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
-        setContentView(root)
     }
 
     private fun showToday() {
