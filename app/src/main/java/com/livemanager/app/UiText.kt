@@ -220,9 +220,6 @@ internal object UiText {
         "تمت استعادة النسخة الاحتياطية بنجاح." to arrayOf("Backup restored successfully.", "バックアップを復元しました。", "Copia de seguridad restaurada correctamente.", "Yedek başarıyla geri yüklendi."),
         "تم حذف المجموعة" to arrayOf("Group deleted", "グループを削除しました", "Grupo eliminado", "Grup silindi"),
         "المعرفة محفوظة محليًا؛ الروابط غير المحلولة تبقى ظاهرة لإصلاحها." to arrayOf("Knowledge is saved locally; unresolved links remain visible for repair.", "ナレッジはローカルに保存され、未解決リンクは修正できるよう表示されます。", "El conocimiento se guarda localmente; los enlaces sin resolver siguen visibles para corregirlos.", "Bilgi yerel olarak kaydedilir; çözümlenmemiş bağlantılar düzeltme için görünür kalır."),
-        "لا توجد روابط داخلية." to arrayOf("No internal links.", "内部リンクはありません。", "No hay enlaces internos.", "Dahili bağlantı yok."),
-        "لا توجد صفحات تشير إلى هذه الصفحة." to arrayOf("No pages link to this page.", "このページにリンクするページはありません。", "Ninguna página enlaza con esta.", "Bu sayfaya bağlantı veren sayfa yok."),
-        "تمت إزالة الارتباط" to arrayOf("Link removed", "リンクを削除しました", "Vínculo eliminado", "Bağlantı kaldırıldı"),
         "تم تحديث الإنجاز" to arrayOf("Progress updated", "進捗を更新しました", "Progreso actualizado", "İlerleme güncellendi"),
         "تم حفظ الموعد" to arrayOf("Schedule saved", "予定を保存しました", "Horario guardado", "Zamanlama kaydedildi"),
         "تمت الإضافة" to arrayOf("Added", "追加しました", "Añadido", "Eklendi"),
@@ -230,7 +227,6 @@ internal object UiText {
         "أرشفة" to arrayOf("Archive", "アーカイブ", "Archivar", "Arşivle"),
         "لا توجد تعارضات" to arrayOf("No conflicts", "競合はありません", "No hay conflictos", "Çakışma yok"),
         "تم ربط المجلد بصلاحية دائمة. اضغط مزامنة الآن لبدء المقارنة الآمنة." to arrayOf("Folder access saved. Tap Sync now to begin a safe comparison.", "フォルダーへのアクセス権を保存しました。今すぐ同期を押して安全な比較を開始してください。", "Acceso a la carpeta guardado. Pulsa Sincronizar para iniciar la comparación segura.", "Klasör erişimi kaydedildi. Güvenli karşılaştırmayı başlatmak için Şimdi eşitle'ye dokunun."),
-        "تمت استعادة النسخة الاحتياطية بنجاح." to arrayOf("Backup restored successfully.", "バックアップを復元しました。", "Copia de seguridad restaurada correctamente.", "Yedek başarıyla geri yüklendi.")
 
     )
 
