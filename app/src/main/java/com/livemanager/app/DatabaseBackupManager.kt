@@ -33,11 +33,13 @@ class DatabaseBackupManager(
     fun restore(uri: Uri) {
         val incoming = File(context.cacheDir, "restore-${UUID.randomUUID()}.db")
         val rollback = File(context.cacheDir, "rollback-${UUID.randomUUID()}.db")
+        var preserveRollback = false
         try {
             val input = context.contentResolver.openInputStream(uri) ?: error("تعذر قراءة ملف النسخة الاحتياطية")
             input.use { source -> incoming.outputStream().use { source.copyTo(it) } }
             validate(incoming)
 
+            helper.writableDatabase.rawQuery("PRAGMA wal_checkpoint(FULL)", null).use { }
             helper.close()
             val target = context.getDatabasePath(DATABASE_NAME)
             require(target.isFile) { "قاعدة البيانات الحالية غير موجودة" }
@@ -51,15 +53,21 @@ class DatabaseBackupManager(
                 rollback.delete()
             } catch (failure: Throwable) {
                 helper.close()
-                rollback.copyTo(target, overwrite = true)
-                File(target.path + "-wal").delete()
-                File(target.path + "-shm").delete()
-                helper.writableDatabase
+                try {
+                    rollback.copyTo(target, overwrite = true)
+                    File(target.path + "-wal").delete()
+                    File(target.path + "-shm").delete()
+                    helper.writableDatabase
+                } catch (rollbackFailure: Throwable) {
+                    preserveRollback = true
+                    failure.addSuppressed(rollbackFailure)
+                    throw IllegalStateException("تعذر الاستعادة التلقائية. احتُفظ بنسخة الاسترجاع في: ${rollback.absolutePath}", failure)
+                }
                 throw failure
             }
         } finally {
             incoming.delete()
-            rollback.delete()
+            if (!preserveRollback) rollback.delete()
         }
     }
 
