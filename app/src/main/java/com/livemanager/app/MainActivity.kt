@@ -396,9 +396,11 @@ class MainActivity : Activity() {
             .setPositiveButton("حفظ") { _, _ ->
                 val projectId = projects.getOrNull(projectPicker.selectedItemPosition - 1)?.id
                 val templateId = templates.getOrNull(taskPicker.selectedItemPosition - 1)?.id
-                val dailyTaskId = dailyTasks.getOrNull(dailyTaskPicker.selectedItemPosition - 1)?.id ?: entry?.dailyTaskId
-                val linkedProjectId = projectId ?: entry?.projectId
-                val linkedTemplateId = templateId ?: entry?.taskTemplateId
+                val dailyTaskId = dailyTasks.getOrNull(dailyTaskPicker.selectedItemPosition - 1)?.id
+                    // Keep an old link only if the picker could not offer it (archived or from another day).
+                    ?: entry?.dailyTaskId?.takeIf { old -> dailyTasks.none { it.id == old } }
+                val linkedProjectId = projectId ?: entry?.projectId?.takeIf { old -> projects.none { it.id == old } }
+                val linkedTemplateId = templateId ?: entry?.taskTemplateId?.takeIf { old -> templates.none { it.id == old } }
                 perform("تم حفظ التدوينة") { journalRepository.save(title.text.toString(), body.text.toString(), entry?.id, linkedProjectId, linkedTemplateId, dailyTaskId) }
                 showJournal()
             }.show()
