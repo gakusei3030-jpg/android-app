@@ -15,6 +15,22 @@ class DatabaseMigrationInstrumentedTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
+    fun sqlScriptSplitterDoesNotSplitCommentsOrQuotedValues() {
+        val statements = splitSqlStatements(
+            """
+            -- A comment; the semicolon belongs to the comment.
+            CREATE TABLE parser_test (value TEXT);
+            INSERT INTO parser_test(value) VALUES('left;right');
+            /* A block; comment */ SELECT value FROM parser_test;
+            """.trimIndent()
+        )
+        assertEquals(3, statements.size)
+        assertTrue(statements[0].contains("CREATE TABLE parser_test"))
+        assertTrue(statements[1].contains("'left;right'"))
+        assertTrue(statements[2].contains("SELECT value FROM parser_test"))
+    }
+
+    @Test
     fun freshInstallCreatesV4SchemaAndValidForeignKeys() {
         context.deleteDatabase("live_manager.db")
         val helper = LiveManagerDatabase(context)
@@ -50,8 +66,7 @@ class DatabaseMigrationInstrumentedTest {
                 "migrations/003_planning_journal.sql"
             ).forEach { asset ->
                 val sql = context.assets.open(asset).bufferedReader().use { it.readText() }
-                sql.split(';').map(String::trim)
-                    .filter(String::isNotEmpty)
+                splitSqlStatements(sql)
                     .filterNot { it.startsWith("PRAGMA foreign_keys", ignoreCase = true) }
                     .forEach(old::execSQL)
             }
