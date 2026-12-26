@@ -321,7 +321,6 @@ internal object UiText {
             "إضافة خطوة إلى " to arrayOf("Add step to ", "ステップを追加: ", "Añadir paso a ", "Şuraya adım ekle: "),
             "تعديل القالب: " to arrayOf("Edit template: ", "テンプレートを編集: ", "Editar plantilla: ", "Şablonu düzenle: "),
             "حذف القالب: " to arrayOf("Delete template: ", "テンプレートを削除: ", "Eliminar plantilla: ", "Şablonu sil: "),
-            "تعديل الخطوة: " to arrayOf("Edit step: ", "ステップを編集: ", "Editar paso: ", "Adımı düzenle: "),
             "تحتاج المزامنة إلى مراجعة" to arrayOf("Sync needs review", "同期の確認が必要です", "La sincronización requiere revisión", "Eşitleme inceleme gerektiriyor")
         )
         prefixes.firstOrNull { source.startsWith(it.first) }?.let {
