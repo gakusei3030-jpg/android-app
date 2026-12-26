@@ -515,8 +515,20 @@ class MainActivity : Activity() {
         page.addView(heading("التدوين"))
         page.addView(label("اكتب Markdown مباشرة؛ النص يبقى محليًا ويمكن تعديله والبحث فيه."))
         val query = input("ابحث في العناوين أو النصوص")
+        val period = spinner(listOf("كل الفترات", "اليوم", "هذا الأسبوع", "هذا الشهر", "هذه السنة"))
         page.addView(query)
-        page.addView(actionButton("بحث") { renderJournalEntries(journalRepository.search(query.text.toString())) })
+        page.addView(period)
+        page.addView(actionButton("بحث") {
+            val today = LocalDate.now()
+            val range = when (period.selectedItemPosition) {
+                1 -> today to today
+                2 -> today.with(java.time.DayOfWeek.MONDAY) to today
+                3 -> today.withDayOfMonth(1) to today
+                4 -> today.withDayOfYear(1) to today
+                else -> null
+            }
+            renderJournalEntries(journalRepository.search(query.text.toString(), range?.first?.toString(), range?.second?.toString()))
+        })
         page.addView(actionButton("تدوينة جديدة") { promptJournal(null, null) })
         page.addView(section("قوالب التدوين"))
         page.addView(actionButton("إنشاء قالب") { promptJournalTemplate(null) })
