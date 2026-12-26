@@ -217,6 +217,19 @@ internal object UiText {
         "تم تصدير النسخة الاحتياطية بنجاح." to arrayOf("Backup exported successfully.", "バックアップをエクスポートしました。", "Copia de seguridad exportada correctamente.", "Yedek başarıyla dışa aktarıldı."),
         "تأكيد استعادة النسخة" to arrayOf("Confirm backup restore", "バックアップ復元の確認", "Confirmar restauración", "Yedek geri yüklemeyi onayla"),
         "استعادة" to arrayOf("Restore", "復元", "Restaurar", "Geri yükle"),
+        "تمت استعادة النسخة الاحتياطية بنجاح." to arrayOf("Backup restored successfully.", "バックアップを復元しました。", "Copia de seguridad restaurada correctamente.", "Yedek başarıyla geri yüklendi."),
+        "تم حذف المجموعة" to arrayOf("Group deleted", "グループを削除しました", "Grupo eliminado", "Grup silindi"),
+        "المعرفة محفوظة محليًا؛ الروابط غير المحلولة تبقى ظاهرة لإصلاحها." to arrayOf("Knowledge is saved locally; unresolved links remain visible for repair.", "ナレッジはローカルに保存され、未解決リンクは修正できるよう表示されます。", "El conocimiento se guarda localmente; los enlaces sin resolver siguen visibles para corregirlos.", "Bilgi yerel olarak kaydedilir; çözümlenmemiş bağlantılar düzeltme için görünür kalır."),
+        "لا توجد روابط داخلية." to arrayOf("No internal links.", "内部リンクはありません。", "No hay enlaces internos.", "Dahili bağlantı yok."),
+        "لا توجد صفحات تشير إلى هذه الصفحة." to arrayOf("No pages link to this page.", "このページにリンクするページはありません。", "Ninguna página enlaza con esta.", "Bu sayfaya bağlantı veren sayfa yok."),
+        "تمت إزالة الارتباط" to arrayOf("Link removed", "リンクを削除しました", "Vínculo eliminado", "Bağlantı kaldırıldı"),
+        "تم تحديث الإنجاز" to arrayOf("Progress updated", "進捗を更新しました", "Progreso actualizado", "İlerleme güncellendi"),
+        "تم حفظ الموعد" to arrayOf("Schedule saved", "予定を保存しました", "Horario guardado", "Zamanlama kaydedildi"),
+        "تمت الإضافة" to arrayOf("Added", "追加しました", "Añadido", "Eklendi"),
+        "تم إعداد التكرار" to arrayOf("Recurrence configured", "繰り返しを設定しました", "Repetición configurada", "Yineleme ayarlandı"),
+        "أرشفة" to arrayOf("Archive", "アーカイブ", "Archivar", "Arşivle"),
+        "لا توجد تعارضات" to arrayOf("No conflicts", "競合はありません", "No hay conflictos", "Çakışma yok"),
+        "تم ربط المجلد بصلاحية دائمة. اضغط مزامنة الآن لبدء المقارنة الآمنة." to arrayOf("Folder access saved. Tap Sync now to begin a safe comparison.", "フォルダーへのアクセス権を保存しました。今すぐ同期を押して安全な比較を開始してください。", "Acceso a la carpeta guardado. Pulsa Sincronizar para iniciar la comparación segura.", "Klasör erişimi kaydedildi. Güvenli karşılaştırmayı başlatmak için Şimdi eşitle'ye dokunun."),
         "تمت استعادة النسخة الاحتياطية بنجاح." to arrayOf("Backup restored successfully.", "バックアップを復元しました。", "Copia de seguridad restaurada correctamente.", "Yedek başarıyla geri yüklendi.")
 
     )
@@ -248,7 +261,16 @@ internal object UiText {
             "تعديل الخطوة: " to arrayOf("Edit step: ", "ステップを編集: ", "Editar paso: ", "Adımı düzenle: "),
             "تعذرت المزامنة: " to arrayOf("Sync failed: ", "同期に失敗しました: ", "Error de sincronización: ", "Eşitleme başarısız: "),
             "تعذر تصدير النسخة: " to arrayOf("Backup export failed: ", "バックアップのエクスポートに失敗: ", "Error al exportar copia: ", "Yedek dışa aktarılamadı: "),
-            "تعذرت الاستعادة: " to arrayOf("Restore failed: ", "復元に失敗しました: ", "Error al restaurar: ", "Geri yükleme başarısız: ")
+            "تعذرت الاستعادة: " to arrayOf("Restore failed: ", "復元に失敗しました: ", "Error al restaurar: ", "Geri yükleme başarısız: "),
+            "اليوم — " to arrayOf("Today — ", "今日 — ", "Hoy — ", "Bugün — "),
+            "النتائج: " to arrayOf("Results: ", "結果: ", "Resultados: ", "Sonuçlar: "),
+            "الوسوم: " to arrayOf("Tags: ", "タグ: ", "Etiquetas: ", "Etiketler: "),
+            "تقدم خطوات الخطة: " to arrayOf("Plan step progress: ", "計画ステップの進捗: ", "Progreso de pasos del plan: ", "Plan adımı ilerlemesi: "),
+            "النتيجة المتحققة: " to arrayOf("Verified outcome: ", "達成した成果: ", "Resultado verificado: ", "Doğrulanan sonuç: "),
+            "الموعد المستهدف: " to arrayOf("Target date: ", "目標日: ", "Fecha objetivo: ", "Hedef tarih: "),
+            "المهام المكتملة: " to arrayOf("Completed tasks: ", "完了したタスク: ", "Tareas completadas: ", "Tamamlanan görevler: "),
+            "متوسط الإنجاز اليومي: " to arrayOf("Average daily progress: ", "1日の平均進捗: ", "Progreso diario medio: ", "Ortalama günlük ilerleme: "),
+            "المزامنة: تصدير " to arrayOf("Sync: exported ", "同期: エクスポート ", "Sincronización: exportadas ", "Eşitleme: dışa aktarılan ")
         )
         prefixes.firstOrNull { source.startsWith(it.first) }?.let {
             return it.second[language] + source.removePrefix(it.first)
