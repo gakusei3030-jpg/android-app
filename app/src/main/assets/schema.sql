@@ -78,3 +78,11 @@ CREATE INDEX IF NOT EXISTS idx_knowledge_pages_group ON knowledge_pages(group_id
 CREATE INDEX IF NOT EXISTS idx_knowledge_links_target ON knowledge_links(target_page_id);
 CREATE INDEX IF NOT EXISTS idx_knowledge_tags_name ON knowledge_tags(name COLLATE NOCASE);
 INSERT OR IGNORE INTO schema_migrations(version) VALUES(4);
+
+-- Journal Markdown folder sync metadata; hashes prevent silent overwrites.
+CREATE TABLE IF NOT EXISTS journal_sync_files (
+  entry_id TEXT PRIMARY KEY REFERENCES journal_entries(id) ON DELETE CASCADE,
+  document_uri TEXT NOT NULL,
+  base_hash TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
