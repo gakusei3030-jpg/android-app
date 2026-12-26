@@ -79,5 +79,37 @@ class AndroidSqlAssetTests(unittest.TestCase):
         db.close()
 
 
+    def test_v3_to_v4_upgrade_preserves_existing_journal_and_execution_history(self):
+        db = sqlite3.connect(":memory:")
+        db.execute("PRAGMA foreign_keys=ON")
+        migrations = ROOT / "src" / "database" / "migrations"
+        for name in ("001_initial.sql", "002_execution.sql", "003_planning_journal.sql"):
+            db.executescript((migrations / name).read_text(encoding="utf-8"))
+        db.execute("INSERT INTO projects(id,name) VALUES('p','مشروع محفوظ')")
+        db.execute("INSERT INTO task_templates(id,project_id,name) VALUES('t','p','قالب محفوظ')")
+        db.execute("INSERT INTO daily_tasks(id,template_id,project_id,day,name_snapshot,tracking_type,status) VALUES('d','t','p','2026-12-20','تنفيذ محفوظ','boolean','completed')")
+        db.execute("INSERT INTO journal_entries(id,title,body_markdown,entry_date,project_id,task_template_id,daily_task_id) VALUES('j','يومية محفوظة','**نص**','2026-12-20','p','t','d')")
+        migration = (ASSETS / "migrations" / "004_knowledge.sql").read_text(encoding="utf-8")
+        db.executescript(migration)
+        db.executescript(migration)
+        self.assertEqual(db.execute("SELECT name_snapshot,status FROM daily_tasks WHERE id='d'").fetchone(), ("تنفيذ محفوظ", "completed"))
+        self.assertEqual(db.execute("SELECT title,body_markdown,project_id,task_template_id,daily_task_id FROM journal_entries WHERE id='j'").fetchone(),
+                         ("يومية محفوظة", "**نص**", "p", "t", "d"))
+        self.assertEqual(db.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0], 4)
+        self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+        db.close()
+
+    def test_packaged_v4_migration_matches_canonical_source(self):
+        packaged = (ASSETS / "migrations" / "004_knowledge.sql").read_text(encoding="utf-8").replace("\r\n", "\n")
+        canonical = (MIGRATIONS / "004_knowledge.sql").read_text(encoding="utf-8").replace("\r\n", "\n")
+        self.assertEqual(packaged, canonical)
+
+    def test_v4_migration_contains_no_destructive_table_operations(self):
+        migration = (ASSETS / "migrations" / "004_knowledge.sql").read_text(encoding="utf-8").upper()
+        self.assertNotIn("DROP TABLE", migration)
+        self.assertNotIn("DELETE FROM", migration)
+
+
+
 if __name__ == "__main__":
     unittest.main()
