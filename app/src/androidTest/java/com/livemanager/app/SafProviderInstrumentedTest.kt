@@ -134,7 +134,7 @@ class SafProviderInstrumentedTest {
         InstrumentationRegistry.getInstrumentation().context.grantUriPermission(
             context.packageName,
             treeUri,
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
         )
         val root = DocumentFile.fromTreeUri(context, treeUri) ?: return
         root.listFiles().forEach { it.delete() }
