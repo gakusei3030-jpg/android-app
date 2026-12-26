@@ -18,6 +18,10 @@ class MarkdownFolderSync(
     private val journal:JournalRepository
 ) {
     fun sync(treeUri:Uri):MarkdownSyncResult {
+        val permission = context.contentResolver.persistedUriPermissions.firstOrNull {
+            it.uri == treeUri && it.isReadPermission && it.isWritePermission
+        }
+        require(permission != null) { "انتهت صلاحية الوصول إلى المجلد. أعد اختياره من داخل التطبيق." }
         val root=DocumentFile.fromTreeUri(context,treeUri) ?: error("تعذر فتح مجلد Markdown")
         require(root.isDirectory && root.canRead() && root.canWrite()) { "المجلد لا يسمح بالقراءة والكتابة" }
         val db=database.writableDatabase
@@ -45,17 +49,17 @@ class MarkdownFolderSync(
             if(doc==null || !doc.exists()) { missing+=fileName(entry.id);return@forEach }
             val remote=runCatching { read(doc) }.getOrElse { conflicts+=doc.name.orEmpty();return@forEach }
             val remoteHash=hash(remote)
-            when {
-                remoteHash==localHash -> saveRecord(entry.id,uriText,localHash)
-                localHash==baseHash -> {
+            when (decideMarkdownSync(localHash,remoteHash,baseHash)) {
+                MarkdownSyncDecision.UNCHANGED -> saveRecord(entry.id,uriText,localHash)
+                MarkdownSyncDecision.IMPORT_EXTERNAL -> {
                     val parsed=decode(remote,entry.title)
                     journal.save(parsed.first,parsed.second,entry.id,entry.projectId,entry.taskTemplateId,entry.dailyTaskId)
                     saveRecord(entry.id,uriText,remoteHash);updated++
                 }
-                remoteHash==baseHash -> {
+                MarkdownSyncDecision.EXPORT_LOCAL -> {
                     if(write(doc,local)) { saveRecord(entry.id,uriText,localHash);exported++ } else conflicts+=doc.name.orEmpty()
                 }
-                else -> conflicts+=doc.name.orEmpty()
+                MarkdownSyncDecision.CONFLICT -> conflicts+=doc.name.orEmpty()
             }
         }
         // Import new Markdown files in the selected folder; app-owned files without a
