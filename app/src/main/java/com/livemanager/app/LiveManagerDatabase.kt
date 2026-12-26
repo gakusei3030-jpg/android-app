@@ -24,6 +24,7 @@ class LiveManagerDatabase(context: Context) :
         // Re-run additive migration scripts and skip only ALTERs whose columns already exist.
         if (oldVersion < 2 && newVersion >= 2) executeMigration(db, readAsset("migrations/002_execution.sql"))
         if (oldVersion < 3 && newVersion >= 3) executeMigration(db, readAsset("migrations/003_planning_journal.sql"))
+        if (oldVersion < 4 && newVersion >= 4) executeMigration(db, readAsset("migrations/004_knowledge.sql"))
         if (newVersion > DATABASE_VERSION) error("No safe migration registered to database version $newVersion")
     }
 
@@ -50,6 +51,6 @@ class LiveManagerDatabase(context: Context) :
 
     private companion object {
         const val DATABASE_NAME = "live_manager.db"
-        const val DATABASE_VERSION = 3
+        const val DATABASE_VERSION = 4
     }
 }
