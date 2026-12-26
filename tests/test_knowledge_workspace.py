@@ -43,5 +43,18 @@ class KnowledgeWorkspaceTests(unittest.TestCase):
         self.db.execute("INSERT INTO knowledge_pages(id,title) VALUES('a','أ')")
         self.assertEqual(self.db.execute("PRAGMA foreign_key_check").fetchall(), [])
 
+    def test_group_deletion_preserves_pages_and_child_groups(self):
+        self.db.execute("INSERT INTO knowledge_groups(id,name) VALUES('parent','مجموعة رئيسية')")
+        self.db.execute("INSERT INTO knowledge_groups(id,name,parent_id) VALUES('child','مجموعة فرعية','parent')")
+        self.db.execute("INSERT INTO knowledge_pages(id,title,group_id) VALUES('page','صفحة محفوظة','parent')")
+        self.db.execute("DELETE FROM knowledge_groups WHERE id='parent'")
+        self.assertEqual(self.db.execute("SELECT group_id FROM knowledge_pages WHERE id='page'").fetchone()[0], None)
+        self.assertEqual(self.db.execute("SELECT parent_id FROM knowledge_groups WHERE id='child'").fetchone()[0], None)
+        self.assertEqual(self.db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+    def test_group_parent_requires_existing_group(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO knowledge_groups(id,name,parent_id) VALUES('child','فرعية','missing')")
+
 if __name__ == "__main__":
     unittest.main()
