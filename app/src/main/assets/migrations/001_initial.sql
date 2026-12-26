@@ -1,5 +1,4 @@
 -- Frozen v1 schema used by migration tests; do not edit after v2 lands.
-PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS categories (
  id TEXT PRIMARY KEY, name TEXT NOT NULL CHECK(length(trim(name)) > 0), description TEXT, color TEXT,
  is_archived INTEGER NOT NULL DEFAULT 0 CHECK(is_archived IN (0,1)),
