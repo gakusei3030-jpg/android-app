@@ -1,4 +1,4 @@
--- Live Manager v3 local SQLite schema
+-- Live Manager v4 local SQLite schema
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS categories (
