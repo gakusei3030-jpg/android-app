@@ -4,6 +4,7 @@
             android:name="com.livemanager.app.TestDocumentsProvider"
             android:authorities="com.livemanager.test.documents"
             android:exported="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS"
             android:grantUriPermissions="true" />
     </application>
 </manifest>
