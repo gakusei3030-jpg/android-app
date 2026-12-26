@@ -5,7 +5,6 @@ import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -62,7 +61,8 @@ class SafProviderInstrumentedTest {
 
             val root = requireNotNull(DocumentFile.fromTreeUri(context, treeUri))
             val managed = requireNotNull(root.findFile("live-manager-$entryId.md"))
-            val renamed = requireNotNull(managed.renameTo("renamed-by-user.md"))
+            assertTrue(managed.renameTo("renamed-by-user.md"))
+            val renamed = requireNotNull(root.findFile("renamed-by-user.md"))
             val afterRename = sync.sync(treeUri)
             assertTrue(afterRename.missingFiles.contains("live-manager-$entryId.md"))
             assertEquals(1, afterRename.imported)
@@ -111,7 +111,13 @@ class SafProviderInstrumentedTest {
         } finally {
             helper.close()
             context.deleteDatabase("live_manager.db")
-            File(context.cacheDir, "test-documents").deleteRecursively()
+            clearDocuments()
         }
     }
+
+    private fun clearDocuments() {
+        val root = DocumentFile.fromTreeUri(context, treeUri) ?: return
+        root.listFiles().forEach { it.delete() }
+    }
+
 }
