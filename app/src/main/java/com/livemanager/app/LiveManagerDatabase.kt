@@ -1,5 +1,9 @@
 package com.livemanager.app
 
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+
 /**
  * Splits a SQL script only at statement terminators, not at semicolons inside
  * quoted values or SQL comments. Android SQLiteDatabase.execSQL accepts one
@@ -20,7 +24,7 @@ internal fun splitSqlStatements(script: String): List<String> {
         when {
             lineComment -> {
                 current.append(ch)
-                if (ch == '\\n') lineComment = false
+                if (ch == '\n') lineComment = false
                 index++
             }
             blockComment -> {
@@ -81,10 +85,6 @@ internal fun splitSqlStatements(script: String): List<String> {
     if (trailing.isNotEmpty()) statements += trailing
     return statements
 }
-
-import android.content.Context
-import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
 
 /** Local SQLite bootstrap. Upgrades are additive so existing offline records are preserved. */
 class LiveManagerDatabase(context: Context) :
