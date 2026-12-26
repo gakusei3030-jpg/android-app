@@ -151,11 +151,22 @@ class ExecutionRepository(private val helper: LiveManagerDatabase) {
         return when (frequency) {
             "daily" -> days % interval == 0L
             "workdays" -> if (weekdays.isEmpty()) date.dayOfWeek.value <= 5 else date.dayOfWeek.value in weekdays
-            "weekly" -> (weekdays.isEmpty() || date.dayOfWeek.value in weekdays) && ChronoUnit.WEEKS.between(start, date) % interval == 0L
-            "monthly" -> date.dayOfMonth == start.dayOfMonth && ChronoUnit.MONTHS.between(start.withDayOfMonth(1), date.withDayOfMonth(1)) % interval == 0L
+            "weekly" -> {
+                val selectedDays = if (weekdays.isEmpty()) setOf(start.dayOfWeek.value) else weekdays
+                val startWeek = start.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+                val currentWeek = date.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+                date.dayOfWeek.value in selectedDays && ChronoUnit.WEEKS.between(startWeek, currentWeek) % interval == 0L
+            }
+            "monthly" -> {
+                val targetDay = minOf(start.dayOfMonth, date.lengthOfMonth())
+                date.dayOfMonth == targetDay && ChronoUnit.MONTHS.between(start.withDayOfMonth(1), date.withDayOfMonth(1)) % interval == 0L
+            }
             "every_n_days" -> days % interval == 0L
             "every_n_weeks" -> days % (7L * interval) == 0L
-            "every_n_months" -> date.dayOfMonth == start.dayOfMonth && ChronoUnit.MONTHS.between(start.withDayOfMonth(1), date.withDayOfMonth(1)) % interval == 0L
+            "every_n_months" -> {
+                val targetDay = minOf(start.dayOfMonth, date.lengthOfMonth())
+                date.dayOfMonth == targetDay && ChronoUnit.MONTHS.between(start.withDayOfMonth(1), date.withDayOfMonth(1)) % interval == 0L
+            }
             else -> false
         }
     }
