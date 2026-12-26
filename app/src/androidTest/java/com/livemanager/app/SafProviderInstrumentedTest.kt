@@ -1,0 +1,85 @@
+package com.livemanager.app
+
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.documentfile.provider.DocumentFile
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class SafProviderInstrumentedTest {
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val treeUri: Uri
+        get() = DocumentsContract.buildTreeDocumentUri(TestDocumentsProvider.AUTHORITY, "root")
+
+    @Test
+    fun backupExportAndRestoreWorkThroughDocumentProviderUri() {
+        context.deleteDatabase("live_manager.db")
+        val helper = LiveManagerDatabase(context)
+        try {
+            helper.writableDatabase.execSQL("INSERT INTO projects(id,name) VALUES('saf-project','Before backup')")
+            val root = DocumentFile.fromTreeUri(context, treeUri)
+            assertNotNull(root)
+            val backup = requireNotNull(root).createFile("application/octet-stream", "backup.db")
+            assertNotNull(backup)
+            val manager = DatabaseBackupManager(context, helper)
+            manager.export(requireNotNull(backup).uri)
+
+            helper.writableDatabase.execSQL("INSERT INTO projects(id,name) VALUES('saf-after','After backup')")
+            manager.restore(backup.uri)
+
+            helper.readableDatabase.rawQuery("SELECT name FROM projects WHERE id='saf-project'", null).use {
+                assertTrue(it.moveToFirst())
+                assertEquals("Before backup", it.getString(0))
+            }
+            helper.readableDatabase.rawQuery("SELECT 1 FROM projects WHERE id='saf-after'", null).use {
+                assertEquals(0, it.count)
+            }
+        } finally {
+            helper.close()
+            context.deleteDatabase("live_manager.db")
+            File(context.cacheDir, "test-documents").deleteRecursively()
+        }
+    }
+
+    @Test
+    fun markdownSyncImportsExportsAndReportsExternalChangesThroughDocumentProvider() {
+        context.deleteDatabase("live_manager.db")
+        val helper = LiveManagerDatabase(context)
+        try {
+            val journal = JournalRepository(helper)
+            val entryId = journal.save("Initial title", "Initial body")
+            val sync = MarkdownFolderSync(context, helper, journal) { true }
+
+            val first = sync.sync(treeUri)
+            assertEquals(1, first.exported)
+            val root = requireNotNull(DocumentFile.fromTreeUri(context, treeUri))
+            val exported = requireNotNull(root.findFile("live-manager-$entryId.md"))
+            val externalEdit = "# External title\n\nExternal body"
+            context.contentResolver.openOutputStream(exported.uri, "wt")!!.use {
+                it.write(externalEdit.toByteArray(Charsets.UTF_8))
+            }
+
+            val imported = sync.sync(treeUri)
+            assertEquals(1, imported.updatedFromFiles)
+            assertEquals("External title", journal.get(entryId)?.title)
+            assertEquals("External body", journal.get(entryId)?.markdown)
+
+            journal.save("Local title", "Local body", entryId)
+            val exportedAgain = sync.sync(treeUri)
+            assertEquals(1, exportedAgain.exported)
+            val contents = context.contentResolver.openInputStream(exported.uri)!!.bufferedReader().use { it.readText() }
+            assertEquals("# Local title\n\nLocal body", contents)
+        } finally {
+            helper.close()
+            context.deleteDatabase("live_manager.db")
+            File(context.cacheDir, "test-documents").deleteRecursively()
+        }
+    }
+}
