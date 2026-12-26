@@ -25,6 +25,8 @@ class MarkdownFolderSync(
     fun sync(treeUri:Uri):MarkdownSyncResult {
         require(hasPersistedTreePermission(treeUri)) { "انتهت صلاحية الوصول إلى المجلد. أعد اختياره من داخل التطبيق." }
         val root=DocumentFile.fromTreeUri(context,treeUri) ?: error("تعذر فتح مجلد Markdown")
+        // Some SAF providers report canRead=false on the synthetic tree root even when
+        // granted child-document access; actual reads below remain guarded by ContentResolver.
         require(root.isDirectory && root.canWrite()) { "المجلد لا يسمح بإنشاء الملفات أو تعديلها" }
         val db=database.writableDatabase
         var exported=0;var imported=0;var updated=0
