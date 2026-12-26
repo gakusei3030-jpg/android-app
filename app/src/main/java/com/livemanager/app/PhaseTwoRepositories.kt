@@ -112,7 +112,9 @@ class ExecutionRepository(private val helper: LiveManagerDatabase) {
             put("weekdays", weekdayValue); put("start_date", startDate.toString())
             if (endDate == null) putNull("end_date") else put("end_date", endDate.toString()); put("is_active", 1)
         }
-        db.insertWithOnConflict("recurrence_rules", null, values, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
+        // Update in place: REPLACE would delete the old row and cascade-delete its occurrence history.
+        if (existing == null) db.insertOrThrow("recurrence_rules", null, values)
+        else check(db.update("recurrence_rules", values, "id=?", arrayOf(id)) == 1)
         return id
     }
 
@@ -125,7 +127,7 @@ class ExecutionRepository(private val helper: LiveManagerDatabase) {
         var created = 0
         db.beginTransaction()
         try {
-            db.rawQuery("SELECT id,template_id,frequency,interval_count,weekdays,start_date,end_date FROM recurrence_rules WHERE is_active=1 AND start_date<=? AND (end_date IS NULL OR end_date>=?)", arrayOf(day, day)).use { c ->
+            db.rawQuery("SELECT r.id,r.template_id,r.frequency,r.interval_count,r.weekdays,r.start_date,r.end_date FROM recurrence_rules r JOIN task_templates t ON t.id=r.template_id WHERE t.is_active=1 AND r.is_active=1 AND r.start_date<=? AND (r.end_date IS NULL OR r.end_date>=?)", arrayOf(day, day)).use { c ->
                 while (c.moveToNext()) {
                     val ruleId = c.getString(0); val templateId = c.getString(1); val frequency = c.getString(2)
                     val interval = c.getInt(3); val weekdays = c.getString(4)?.split(",")?.mapNotNull(String::toIntOrNull)?.toSet().orEmpty()
