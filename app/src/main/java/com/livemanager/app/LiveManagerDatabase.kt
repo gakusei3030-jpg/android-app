@@ -31,7 +31,13 @@ class LiveManagerDatabase(context: Context) :
     private fun executeMigration(db: SQLiteDatabase, script: String) {
         script.split(';').map(String::trim).filter(String::isNotEmpty).forEach { statement ->
             val alter = Regex("(?i)^ALTER\\s+TABLE\\s+(\\w+)\\s+ADD\\s+COLUMN\\s+(\\w+)").find(statement)
-            if (alter == null || !hasColumn(db, alter.groupValues[1], alter.groupValues[2])) db.execSQL(statement)
+            if (alter == null || !hasColumn(db, alter.groupValues[1], alter.groupValues[2])) {
+                try {
+                    db.execSQL(statement)
+                } catch (failure: Throwable) {
+                    throw IllegalStateException("Database migration SQL failed: ${statement.take(240)}", failure)
+                }
+            }
         }
     }
 
@@ -52,7 +58,13 @@ class LiveManagerDatabase(context: Context) :
             // its creation transaction. Executing this PRAGMA inside onCreate's
             // transaction is invalid on Android SQLite.
             .filterNot { it.startsWith("PRAGMA foreign_keys", ignoreCase = true) }
-            .forEach(db::execSQL)
+            .forEach { statement ->
+                try {
+                    db.execSQL(statement)
+                } catch (failure: Throwable) {
+                    throw IllegalStateException("Database schema SQL failed: ${statement.take(240)}", failure)
+                }
+            }
     }
 
     private companion object {
