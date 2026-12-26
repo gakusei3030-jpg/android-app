@@ -1030,9 +1030,12 @@ fun greet() = "Hello"
                 .setNegativeButton("إلغاء", null)
                 .setPositiveButton("استعادة") { _, _ ->
                     val result = runCatching { DatabaseBackupManager(this, database).restore(uri) }
-                    showToday()
-                    result.onSuccess { status.text = "تمت استعادة النسخة الاحتياطية بنجاح." }
-                        .onFailure { status.text = "تعذرت الاستعادة: " + (it.message ?: "خطأ غير معروف") }
+                    result.onSuccess {
+                        showToday()
+                        status.text = "تمت استعادة النسخة الاحتياطية بنجاح."
+                    }.onFailure {
+                        status.text = "تعذرت الاستعادة: " + (it.message ?: "خطأ غير معروف")
+                    }
                 }.show()
             return
         }
