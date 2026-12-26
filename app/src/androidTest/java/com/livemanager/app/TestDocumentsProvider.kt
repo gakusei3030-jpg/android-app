@@ -38,14 +38,16 @@ class TestDocumentsProvider : DocumentsProvider() {
         return MatrixCursor(columns).apply {
             val row = newRow()
             columns.forEach { column ->
-                row.add when (column) {
-                    DocumentsContract.Root.COLUMN_ROOT_ID -> ROOT_ID
-                    DocumentsContract.Root.COLUMN_DOCUMENT_ID -> ROOT_ID
-                    DocumentsContract.Root.COLUMN_TITLE -> "Test documents"
-                    DocumentsContract.Root.COLUMN_FLAGS -> DocumentsContract.Root.FLAG_SUPPORTS_CREATE
-                    DocumentsContract.Root.COLUMN_MIME_TYPES -> "*/*"
-                    else -> null
-                }
+                row.add(
+                    when (column) {
+                        DocumentsContract.Root.COLUMN_ROOT_ID -> ROOT_ID
+                        DocumentsContract.Root.COLUMN_DOCUMENT_ID -> ROOT_ID
+                        DocumentsContract.Root.COLUMN_TITLE -> "Test documents"
+                        DocumentsContract.Root.COLUMN_FLAGS -> DocumentsContract.Root.FLAG_SUPPORTS_CREATE
+                        DocumentsContract.Root.COLUMN_MIME_TYPES -> "*/*"
+                        else -> null
+                    }
+                )
             }
         }
     }
