@@ -16,6 +16,12 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
+import android.text.Editable
+import android.text.TextWatcher
+import io.noties.markwon.Markwon
+import io.noties.markwon.ext.tables.TablePlugin
+import io.noties.markwon.ext.tasklist.TaskListPlugin
+import io.noties.markwon.ext.strikethrough.StrikethroughPlugin
 import java.time.LocalDate
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -30,6 +36,7 @@ class MainActivity : Activity() {
     private lateinit var planningRepository: ProjectPlanningRepository
     private lateinit var journalRepository: JournalRepository
     private lateinit var reportsRepository: ReportsRepository
+    private lateinit var knowledgeRepository: KnowledgeRepository
     private lateinit var page: LinearLayout
     private lateinit var taskNavigation: HorizontalScrollView
     private lateinit var status: TextView
@@ -55,6 +62,7 @@ class MainActivity : Activity() {
         planningRepository = ProjectPlanningRepository(database)
         journalRepository = JournalRepository(database)
         reportsRepository = ReportsRepository(database)
+        knowledgeRepository = KnowledgeRepository(database)
         buildShell()
         showToday()
     }
@@ -122,13 +130,141 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showKnowledge() {
+    private fun showKnowledge(queryText: String = "") {
         historyDay = null
         page.removeAllViews()
         page.addView(heading(getString(R.string.knowledge_title)))
-        page.addView(label(getString(R.string.knowledge_coming_soon)))
-        page.addView(label(getString(R.string.knowledge_scope)))
-        status.text = getString(R.string.knowledge_local_status)
+        page.addView(label("صفحات مترابطة ووسوم وروابط داخلية وخلفية — تعمل محليًا."))
+        val search = input("ابحث في الصفحات والنصوص والوسوم").apply { setText(queryText) }
+        page.addView(search)
+        page.addView(actionButton("بحث") { showKnowledge(search.text.toString()) })
+        page.addView(actionButton("صفحة جديدة") { promptKnowledgePage(null) })
+        page.addView(actionButton("مجموعة جديدة") { promptKnowledgeGroup() })
+        val groups = knowledgeRepository.listGroups()
+        if (groups.isNotEmpty()) {
+            page.addView(section("المجموعات"))
+            groups.forEach { group ->
+                page.addView(label("📁 " + group.name))
+                knowledgeRepository.search(search.text.toString()).filter { it.groupId == group.id }.forEach { item ->
+                    page.addView(actionButton("  " + item.title + " · " + item.tags.joinToString("، ").ifBlank { "بلا وسوم" }) { showKnowledgePage(item.id) })
+                }
+            }
+        }
+        page.addView(section("الصفحات"))
+        val pages = knowledgeRepository.search(search.text.toString())
+        if (pages.isEmpty()) page.addView(label("لا توجد صفحات مطابقة. أنشئ صفحة للبدء."))
+        pages.filter { it.groupId == null || groups.none { group -> group.id == it.groupId } || search.text.isNotBlank() }.forEach { item ->
+            page.addView(actionButton(item.title + " · " + item.tags.joinToString("، ").ifBlank { "بلا وسوم" }) { showKnowledgePage(item.id) })
+        }
+        status.text = "المعرفة محفوظة محليًا؛ الروابط غير المحلولة تبقى ظاهرة لإصلاحها."
+    }
+
+    private fun showKnowledgePage(pageId: String) {
+        val item = knowledgeRepository.getPage(pageId) ?: return showKnowledge()
+        page.removeAllViews()
+        page.addView(actionButton("العودة إلى الصفحات") { showKnowledge() })
+        page.addView(heading(item.title))
+        page.addView(label("الوسوم: " + item.tags.joinToString("، ").ifBlank { "لا توجد" }))
+        val preview = TextView(this).apply { textSize = 16f; setPadding(dp(8), dp(12), dp(8), dp(12)); typeface = regularTypeface }
+        markdownRenderer().setMarkdown(preview, item.markdown)
+        page.addView(preview)
+        page.addView(actionButton("تعديل الصفحة") { promptKnowledgePage(item) })
+        page.addView(section("الروابط الداخلية"))
+        val links = knowledgeRepository.links(pageId)
+        if (links.isEmpty()) page.addView(label("لا توجد روابط داخلية."))
+        links.forEach { link ->
+            if (link.pageId != null) page.addView(actionButton("↗ " + link.title) { showKnowledgePage(link.pageId) })
+            else page.addView(label("رابط غير محلول: [[" + link.title + "]]"))
+        }
+        page.addView(section("روابط عكسية"))
+        val backlinks = knowledgeRepository.backlinks(pageId)
+        if (backlinks.isEmpty()) page.addView(label("لا توجد صفحات تشير إلى هذه الصفحة."))
+        backlinks.forEach { source -> page.addView(actionButton(source.title) { showKnowledgePage(source.id) }) }
+        page.addView(actionButton("حذف الصفحة") {
+            AlertDialog.Builder(this).setTitle("حذف الصفحة؟").setMessage("ستبقى الروابط إليها محفوظة كروابط غير محلولة.")
+                .setNegativeButton("إلغاء", null).setPositiveButton("حذف") { _, _ -> knowledgeRepository.deletePage(pageId); showKnowledge() }.show()
+        })
+        status.text = "آخر تحديث: " + item.updatedAt
+    }
+
+    private fun promptKnowledgeGroup() {
+        val name = input("اسم المجموعة")
+        AlertDialog.Builder(this).setTitle("مجموعة جديدة").setView(name).setNegativeButton("إلغاء", null)
+            .setPositiveButton("حفظ") { _, _ -> perform("تم إنشاء المجموعة") { knowledgeRepository.createGroup(name.text.toString()) }; showKnowledge() }.show()
+    }
+
+    private fun promptKnowledgePage(item: KnowledgePage?) {
+        val title = input("عنوان الصفحة").apply { setText(item?.title ?: "") }
+        val tags = input("وسوم مفصولة بفواصل").apply { setText(item?.tags?.joinToString(", ") ?: "") }
+        val groups = knowledgeRepository.listGroups()
+        val groupPicker = spinner(listOf("دون مجموعة") + groups.map { it.name })
+        item?.groupId?.let { id -> groupPicker.setSelection((groups.indexOfFirst { it.id == id } + 1).coerceAtLeast(0)) }
+        val (editor, body) = buildMarkdownEditor(item?.markdown ?: "")
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(title); addView(groupPicker); addView(tags); addView(editor) }
+        val scroll = ScrollView(this).apply { addView(content) }
+        AlertDialog.Builder(this).setTitle(if (item == null) "صفحة معرفة جديدة" else "تعديل صفحة المعرفة").setView(scroll)
+            .setNegativeButton("إلغاء", null).setPositiveButton("حفظ") { _, _ ->
+                perform("تم حفظ الصفحة") {
+                    knowledgeRepository.savePage(title.text.toString(), body.text.toString(), item?.id,
+                        groups.getOrNull(groupPicker.selectedItemPosition - 1)?.id,
+                        tags.text.toString().split(",").map(String::trim).filter(String::isNotEmpty))
+                }
+                showKnowledge()
+            }.show()
+    }
+
+    private fun markdownRenderer(): Markwon = Markwon.builder(this)
+        .usePlugin(StrikethroughPlugin.create())
+        .usePlugin(TablePlugin.create(this))
+        .usePlugin(TaskListPlugin.create(this))
+        .build()
+
+    private fun buildMarkdownEditor(initial: String): Pair<LinearLayout, EditText> {
+        val body = multiInput("اكتب Markdown هنا").apply { setText(initial); minLines = 8; maxLines = 18 }
+        val preview = TextView(this).apply { textSize = 16f; setPadding(dp(8), dp(8), dp(8), dp(8)); typeface = regularTypeface }
+        val renderer = markdownRenderer()
+        val modes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val panes = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        var mode = "both"
+        fun render() { renderer.setMarkdown(preview, body.text.toString()) }
+        fun refreshMode() {
+            panes.removeAllViews()
+            if (mode != "preview") panes.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(240)))
+            if (mode != "edit") { render(); panes.addView(preview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(240))) }
+        }
+        fun insert(before: String, after: String = "") {
+            val start = body.selectionStart.coerceAtLeast(0)
+            val end = body.selectionEnd.coerceAtLeast(start)
+            val selected = body.text.substring(start, end)
+            body.text.replace(start, end, before + selected + after)
+            body.setSelection((start + before.length + selected.length + after.length).coerceAtMost(body.length()))
+            body.requestFocus()
+        }
+        listOf("معًا" to "both", "تحرير" to "edit", "معاينة" to "preview").forEach { (caption, value) ->
+            modes.addView(actionButton(caption) { mode = value; refreshMode() })
+        }
+        val toolbar = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        toolbar.addView(LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            val items = listOf(
+                "عريض" to { insert("**", "**") }, "مائل" to { insert("*", "*") },
+                "مشطوب" to { insert("~~", "~~") }, "عنوان" to { insert("## ") },
+                "رابط" to { insert("[", "](https://)") }, "صورة" to { insert("![وصف](", ")") },
+                "اقتباس" to { insert("> ") }, "قائمة" to { insert("- ") },
+                "مرقمة" to { insert("1. ") }, "مهمة" to { insert("- [ ] ") },
+                "كود" to { insert("\u0060", "\u0060") }, "كتلة كود" to { insert("\u0060\u0060\u0060\n", "\n\u0060\u0060\u0060") },
+                "جدول" to { insert("| العمود 1 | العمود 2 |\n| --- | --- |\n| قيمة | قيمة |\n") },
+                "فاصل" to { insert("\n---\n") }
+            )
+            items.forEach { (caption, action) -> addView(actionButton(caption, action)) }
+        })
+        body.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { if (mode != "edit") render() }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+        refreshMode()
+        return LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(modes); addView(toolbar); addView(panes) } to body
     }
 
     private fun showToday() {
@@ -414,7 +550,7 @@ class MainActivity : Activity() {
 
     private fun promptJournal(entry: JournalEntry?, template: JournalTemplate?) {
         val title = input("عنوان التدوينة").apply { setText(entry?.title ?: template?.name ?: "") }
-        val body = multiInput("النص — Markdown مدعوم").apply { setText(entry?.markdown ?: template?.markdown ?: ""); minLines = 8 }
+        val (markdownEditor, body) = buildMarkdownEditor(entry?.markdown ?: template?.markdown ?: "")
         val templates = templateRepository.listActive()
         val taskChoices = listOf("دون ربط بمهمة") + templates.map { it.name }
         val taskPicker = spinner(taskChoices)
@@ -429,7 +565,7 @@ class MainActivity : Activity() {
         formatBar.addView(actionButton("عنوان #") { body.text.insert(body.selectionStart.coerceAtLeast(0), "# ") })
         formatBar.addView(actionButton("قائمة") { body.text.insert(body.selectionStart.coerceAtLeast(0), "- ") })
         formatBar.addView(actionButton("مربع مهمة") { body.text.insert(body.selectionStart.coerceAtLeast(0), "- [ ] ") })
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(title); addView(projectPicker); addView(taskPicker); addView(dailyTaskPicker); addView(formatBar); addView(body) }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(title); addView(projectPicker); addView(taskPicker); addView(dailyTaskPicker); addView(markdownEditor) }
         AlertDialog.Builder(this).setTitle(if (entry == null) "تدوينة جديدة" else "تعديل التدوينة").setView(box).setNegativeButton("إلغاء", null)
             .setPositiveButton("حفظ") { _, _ ->
                 val projectId = projects.getOrNull(projectPicker.selectedItemPosition - 1)?.id
@@ -446,8 +582,8 @@ class MainActivity : Activity() {
 
     private fun promptJournalTemplate(template: JournalTemplate?, initialName: String = "", initialBody: String = "") {
         val name = input("اسم القالب").apply { setText(template?.name ?: initialName) }
-        val body = multiInput("نص Markdown للقالب").apply { setText(template?.markdown ?: initialBody); minLines = 6 }
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(name); addView(body) }
+        val (markdownEditor, body) = buildMarkdownEditor(template?.markdown ?: initialBody)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(name); addView(markdownEditor) }
         AlertDialog.Builder(this).setTitle("قالب تدوين").setView(box).setNegativeButton("إلغاء", null)
             .setPositiveButton("حفظ") { _, _ -> perform("تم حفظ القالب") { journalRepository.saveTemplate(name.text.toString(), body.text.toString(), template?.id) }; showJournal() }.show()
     }
