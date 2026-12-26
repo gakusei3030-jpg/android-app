@@ -1,4 +1,4 @@
--- Live Manager v3 local SQLite schema
+-- Live Manager v4 local SQLite schema
 PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS categories (id TEXT PRIMARY KEY, name TEXT NOT NULL CHECK(length(trim(name)) > 0), description TEXT, color TEXT, is_archived INTEGER NOT NULL DEFAULT 0 CHECK(is_archived IN (0,1)), created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
 CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, category_id TEXT REFERENCES categories(id) ON DELETE SET NULL, name TEXT NOT NULL CHECK(length(trim(name)) > 0), description TEXT, status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','paused','completed','archived')), created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
