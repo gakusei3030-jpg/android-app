@@ -176,9 +176,7 @@ data class Subtask(val id: String, val name: String, val completed: Boolean)
 data class SideTask(val id: String, val name: String, val status: String, val temporary: Boolean)
 
 private fun requiredExecutionName(name: String): String = name.trim().also { require(it.isNotEmpty()) { "الاسم مطلوب" } }
-private fun validTime(value: String): String = LocalTime.parse(value).toString().let { if (it.length == 5) it else it.substring(0, 5)
-
-}
+private fun validTime(value: String): String = LocalTime.parse(value).toString().let { if (it.length == 5) it else it.substring(0, 5) }
 
 /** Pure calendar rule evaluation shared by execution and local unit tests. */
 internal fun recurrenceIsDue(date: LocalDate, start: LocalDate, end: LocalDate?, frequency: String, interval: Int, weekdays: Set<Int>): Boolean {
