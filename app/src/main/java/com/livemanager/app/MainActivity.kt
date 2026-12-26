@@ -997,10 +997,19 @@ fun greet() = "Hello"
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_MARKDOWN_FOLDER && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
-            val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            runCatching { contentResolver.takePersistableUriPermission(uri, flags) }
+            val requiredFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            val flags = data.flags and requiredFlags
+            if (flags != requiredFlags) {
+                status.text = "لم يمنح مزود الملفات صلاحية القراءة والكتابة معًا. اختر مجلدًا آخر."
+                return
+            }
+            val permissionSaved = runCatching { contentResolver.takePersistableUriPermission(uri, flags) }.isSuccess
+            if (!permissionSaved) {
+                status.text = "تعذر حفظ صلاحية المجلد للاستخدام لاحقًا. أعد اختيار مجلد من مزود ملفات يدعم الصلاحيات الدائمة."
+                return
+            }
             getSharedPreferences("markdown_folder_sync", MODE_PRIVATE).edit().putString("tree_uri", uri.toString()).apply()
-            status.text = "تم ربط المجلد. اضغط مزامنة الآن لبدء المقارنة الآمنة."
+            status.text = "تم ربط المجلد بصلاحية دائمة. اضغط مزامنة الآن لبدء المقارنة الآمنة."
             showJournal()
         }
     }
