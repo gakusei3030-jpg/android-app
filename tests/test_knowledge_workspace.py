@@ -23,7 +23,7 @@ class KnowledgeWorkspaceTests(unittest.TestCase):
         self.db.execute("INSERT INTO knowledge_tags(id,name) VALUES('t','تعلم')")
         self.db.execute("INSERT INTO knowledge_page_tags(page_id,tag_id) VALUES('a','t')")
         self.assertEqual(self.db.execute("SELECT target_page_id FROM knowledge_links WHERE source_page_id='a'").fetchone()[0], 'b')
-        self.assertEqual(self.db.execute("SELECT name FROM knowledge_tags JOIN knowledge_page_tags USING(tag_id) WHERE page_id='a'").fetchone()[0], 'تعلم')
+        self.assertEqual(self.db.execute("SELECT name FROM knowledge_tags JOIN knowledge_page_tags ON knowledge_tags.id=knowledge_page_tags.tag_id WHERE page_id='a'").fetchone()[0], 'تعلم')
 
     def test_unresolved_link_survives_until_target_is_created(self):
         self.db.execute("INSERT INTO knowledge_pages(id,title,body_markdown) VALUES('a','مصدر','[[لاحقًا]]')")
