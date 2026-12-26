@@ -1,6 +1,8 @@
 package com.livemanager.app
 
 import android.database.sqlite.SQLiteDatabase
+import android.net.Uri
+import java.io.File
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -84,6 +86,38 @@ class DatabaseMigrationInstrumentedTest {
             context.deleteDatabase("live_manager.db")
         }
     }
+
+
+    @Test
+    fun backupAndRestoreRoundTripRestoresTheSavedDatabase() {
+        context.deleteDatabase("live_manager.db")
+        val backup = File(context.cacheDir, "live-manager-instrumented-backup.db")
+        val helper = LiveManagerDatabase(context)
+        try {
+            val db = helper.writableDatabase
+            db.execSQL("INSERT INTO projects(id,name) VALUES('before-backup','مشروع محفوظ')")
+            db.execSQL("INSERT INTO daily_tasks(id,project_id,day,name_snapshot,tracking_type,status) VALUES('task-before-backup','before-backup','2026-12-20','مهمة محفوظة','boolean','completed')")
+            DatabaseBackupManager(context, helper).export(Uri.fromFile(backup))
+            assertTrue(backup.isFile && backup.length() > 0L)
+
+            helper.writableDatabase.execSQL("INSERT INTO projects(id,name) VALUES('after-backup','مشروع جديد')")
+            DatabaseBackupManager(context, helper).restore(Uri.fromFile(backup))
+
+            helper.readableDatabase.rawQuery("SELECT name_snapshot,status FROM daily_tasks WHERE id='task-before-backup'", null).use {
+                assertTrue(it.moveToFirst())
+                assertEquals("مهمة محفوظة", it.getString(0))
+                assertEquals("completed", it.getString(1))
+            }
+            helper.readableDatabase.rawQuery("SELECT 1 FROM projects WHERE id='after-backup'", null).use {
+                assertEquals(0, it.count)
+            }
+        } finally {
+            helper.close()
+            backup.delete()
+            context.deleteDatabase("live_manager.db")
+        }
+    }
+
 
     private fun assertTableExists(db: SQLiteDatabase, table: String) {
         db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use {
