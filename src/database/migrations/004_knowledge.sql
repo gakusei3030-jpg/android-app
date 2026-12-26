@@ -42,3 +42,14 @@ CREATE TABLE IF NOT EXISTS journal_sync_files (
   base_hash TEXT NOT NULL,
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
+
+-- Cross-domain links connect knowledge pages to existing local work without copying records.
+CREATE TABLE IF NOT EXISTS knowledge_entity_links (
+  page_id TEXT NOT NULL REFERENCES knowledge_pages(id) ON DELETE CASCADE,
+  entity_type TEXT NOT NULL CHECK(entity_type IN ('project','journal','task_template','daily_task')),
+  entity_id TEXT NOT NULL,
+  label_snapshot TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  PRIMARY KEY(page_id, entity_type, entity_id)
+);
+CREATE INDEX IF NOT EXISTS idx_knowledge_entity_links_entity ON knowledge_entity_links(entity_type, entity_id);
