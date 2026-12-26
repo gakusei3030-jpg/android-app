@@ -56,5 +56,25 @@ class KnowledgeWorkspaceTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute("INSERT INTO knowledge_groups(id,name,parent_id) VALUES('child','فرعية','missing')")
 
+    def test_knowledge_entity_links_connect_domains_and_cascade_with_page(self):
+        self.db.execute("INSERT INTO knowledge_pages(id,title) VALUES('page','مرجع')")
+        self.db.execute("INSERT INTO projects(id,name) VALUES('project','مشروع تعلم')")
+        self.db.execute("INSERT INTO journal_entries(id,title) VALUES('journal','مراجعة اليوم')")
+        self.db.execute("INSERT INTO task_templates(id,name) VALUES('template','قراءة')")
+        self.db.execute("INSERT INTO daily_tasks(id,day,name_snapshot,tracking_type) VALUES('daily','2026-12-26','قراءة اليوم','boolean')")
+        self.db.execute("INSERT INTO knowledge_entity_links(page_id,entity_type,entity_id,label_snapshot) VALUES('page','project','project','مشروع تعلم')")
+        self.db.execute("INSERT INTO knowledge_entity_links(page_id,entity_type,entity_id,label_snapshot) VALUES('page','journal','journal','مراجعة اليوم')")
+        self.db.execute("INSERT INTO knowledge_entity_links(page_id,entity_type,entity_id,label_snapshot) VALUES('page','task_template','template','قراءة')")
+        self.db.execute("INSERT INTO knowledge_entity_links(page_id,entity_type,entity_id,label_snapshot) VALUES('page','daily_task','daily','قراءة اليوم')")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM knowledge_entity_links WHERE page_id='page'").fetchone()[0], 4)
+        self.db.execute("DELETE FROM knowledge_pages WHERE id='page'")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM knowledge_entity_links").fetchone()[0], 0)
+        self.assertEqual(self.db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+    def test_knowledge_entity_link_rejects_unknown_type(self):
+        self.db.execute("INSERT INTO knowledge_pages(id,title) VALUES('page','مرجع')")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO knowledge_entity_links(page_id,entity_type,entity_id,label_snapshot) VALUES('page','unknown','x','x')")
+
 if __name__ == "__main__":
     unittest.main()
