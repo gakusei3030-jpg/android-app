@@ -5,7 +5,8 @@ import java.util.UUID
 
 data class KnowledgeGroup(val id:String,val name:String,val parentId:String?)
 data class KnowledgePage(val id:String,val groupId:String?,val title:String,val markdown:String,val updatedAt:String,val tags:List<String> = emptyList())
-data class KnowledgeLink(val title:String,val pageId:String?,val resolved:Boolean)\ndata class KnowledgeEntityLink(val type:String,val entityId:String,val label:String)
+data class KnowledgeLink(val title:String,val pageId:String?,val resolved:Boolean)
+data class KnowledgeEntityLink(val type:String,val entityId:String,val label:String)
 
 class KnowledgeRepository(private val helper:LiveManagerDatabase) {
     fun createGroup(name:String,parentId:String?=null):String {
