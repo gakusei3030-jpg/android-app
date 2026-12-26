@@ -219,18 +219,69 @@ class MainActivity : Activity() {
         .usePlugin(TaskListPlugin.create(this))
         .build()
 
+    private fun showMarkdownGuide() {
+        val guide = """
+# دليل Markdown داخل Live Manager
+
+اكتب النص بصيغته العادية، ثم استخدم وضع المعاينة لمشاهدة النتيجة.
+
+## الصيغ المدعومة في المعاينة
+| الاستخدام | الكتابة |
+| --- | --- |
+| عنوان | # عنوان أو ## عنوان |
+| عريض | **نص عريض** |
+| مائل | *نص مائل* |
+| مشطوب | ~~نص مشطوب~~ |
+| قائمة | - عنصر |
+| قائمة مرقمة | 1. عنصر |
+| قائمة مهام | - [ ] مهمة |
+| اقتباس | > اقتباس |
+| رابط | [اسم](https://example.com) |
+| صورة | ![وصف](https://example.com/image.png) |
+| كود داخل السطر | \`code\` |
+| كتلة كود | ثلاثة backticks قبل الكتلة وبعدها |
+| جدول | صف عناوين ثم --- ثم الصفوف |
+| فاصل | --- |
+
+## أمثلة
+### قائمة متداخلة
+- عنصر رئيسي
+  - عنصر فرعي
+  - عنصر فرعي آخر
+
+### قائمة مهام
+- [ ] مهمة غير مكتملة
+- [x] مهمة مكتملة
+
+### كتلة كود
+\`\`\`kotlin
+fun greet() = "Hello"
+\`\`\`
+
+## صيغ موسعة وتوافق الملفات
+المعاينة الحالية تدعم الصيغ الأساسية أعلاه، والجداول وقوائم المهام والشطب عبر إضافات Markdown.
+قد تحتفظ ملفات Markdown بصيغ أخرى مثل الحواشي وقوائم التعريف والنص السفلي والعلوي ومعرّفات العناوين وتمييز ألوان الأكواد، لكن لا تعرضها المعاينة كتطبيق مضمون حاليًا. يظل النص الأصلي محفوظًا كما كُتب ولا نحذف الصيغ غير المعروفة عند الحفظ أو التصدير.
+""".trimIndent()
+        val content = TextView(this).apply { textSize = 15f; setPadding(dp(12), dp(12), dp(12), dp(12)); typeface = regularTypeface }
+        markdownRenderer().setMarkdown(content, guide)
+        val scroll = ScrollView(this).apply { addView(content) }
+        AlertDialog.Builder(this).setTitle("دليل Markdown").setView(scroll).setPositiveButton("إغلاق", null).show()
+    }
+
     private fun buildMarkdownEditor(initial: String): Pair<LinearLayout, EditText> {
         val body = multiInput("اكتب Markdown هنا").apply { setText(initial); minLines = 8; maxLines = 18 }
         val preview = TextView(this).apply { textSize = 16f; setPadding(dp(8), dp(8), dp(8), dp(8)); typeface = regularTypeface }
         val renderer = markdownRenderer()
         val modes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val panes = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val wideLayout = resources.configuration.screenWidthDp >= 600
+        val panes = LinearLayout(this).apply { orientation = if (wideLayout) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
         var mode = "both"
         fun render() { renderer.setMarkdown(preview, body.text.toString()) }
         fun refreshMode() {
             panes.removeAllViews()
-            if (mode != "preview") panes.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(240)))
-            if (mode != "edit") { render(); panes.addView(preview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(240))) }
+            val paneParams = if (wideLayout) LinearLayout.LayoutParams(0, dp(340), 1f) else LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(240))
+            if (mode != "preview") panes.addView(body, paneParams)
+            if (mode != "edit") { render(); panes.addView(preview, if (wideLayout) LinearLayout.LayoutParams(0, dp(340), 1f) else LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(240))) }
         }
         fun insert(before: String, after: String = "") {
             val start = body.selectionStart.coerceAtLeast(0)
@@ -248,15 +299,26 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             val items = listOf(
                 "عريض" to { insert("**", "**") }, "مائل" to { insert("*", "*") },
-                "مشطوب" to { insert("~~", "~~") }, "عنوان" to { insert("## ") },
-                "رابط" to { insert("[", "](https://)") }, "صورة" to { insert("![وصف](", ")") },
-                "اقتباس" to { insert("> ") }, "قائمة" to { insert("- ") },
+                "عنوان" to { insert("## ") }, "قائمة" to { insert("- ") },
                 "مرقمة" to { insert("1. ") }, "مهمة" to { insert("- [ ] ") },
-                "كود" to { insert("\u0060", "\u0060") }, "كتلة كود" to { insert("\u0060\u0060\u0060\n", "\n\u0060\u0060\u0060") },
-                "جدول" to { insert("| العمود 1 | العمود 2 |\n| --- | --- |\n| قيمة | قيمة |\n") },
-                "فاصل" to { insert("\n---\n") }
+                "اقتباس" to { insert("> ") }
             )
             items.forEach { (caption, action) -> addView(actionButton(caption, action)) }
+            addView(actionButton("المزيد") {
+                val advanced = arrayOf("مشطوب", "رابط", "صورة", "كود داخل السطر", "كتلة كود", "جدول", "خط فاصل")
+                AlertDialog.Builder(this@MainActivity).setTitle("أدوات Markdown الإضافية").setItems(advanced) { _, choice ->
+                    when (choice) {
+                        0 -> insert("~~", "~~")
+                        1 -> insert("[", "](https://)")
+                        2 -> insert("![وصف](", ")")
+                        3 -> insert("\u0060", "\u0060")
+                        4 -> insert("\u0060\u0060\u0060\n", "\n\u0060\u0060\u0060")
+                        5 -> insert("| العمود 1 | العمود 2 |\n| --- | --- |\n| قيمة | قيمة |\n")
+                        6 -> insert("\n---\n")
+                    }
+                }.show()
+            })
+            addView(actionButton("دليل Markdown") { showMarkdownGuide() })
         })
         body.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
