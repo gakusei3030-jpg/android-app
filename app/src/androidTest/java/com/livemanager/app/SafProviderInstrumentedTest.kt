@@ -18,6 +18,20 @@ class SafProviderInstrumentedTest {
         get() = DocumentsContract.buildTreeDocumentUri(TestDocumentsProvider.AUTHORITY, "root")
 
     @Test
+    fun markdownSyncRejectsMissingPersistedFolderPermission() {
+        context.deleteDatabase("live_manager.db")
+        val helper = LiveManagerDatabase(context)
+        try {
+            val sync = MarkdownFolderSync(context, helper, JournalRepository(helper)) { false }
+            val failure = runCatching { sync.sync(treeUri) }.exceptionOrNull()
+            assertNotNull(failure)
+        } finally {
+            helper.close()
+            context.deleteDatabase("live_manager.db")
+        }
+    }
+
+    @Test
     fun backupExportAndRestoreWorkThroughDocumentProviderUri() {
         clearDocuments()
         context.deleteDatabase("live_manager.db")
