@@ -1,6 +1,6 @@
 package com.livemanager.app
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -28,7 +28,7 @@ import java.time.LocalDate
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private lateinit var database: LiveManagerDatabase
     private lateinit var categoryRepository: CategoryRepository
     private lateinit var projectRepository: ProjectRepository
