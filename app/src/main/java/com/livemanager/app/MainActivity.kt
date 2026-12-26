@@ -147,6 +147,16 @@ class MainActivity : Activity() {
             page.addView(section("المجموعات"))
             groups.forEach { group ->
                 page.addView(label("📁 " + group.name))
+                page.addView(actionButton("إعادة تسمية المجموعة") { promptRenameKnowledgeGroup(group) })
+                page.addView(actionButton("نقل المجموعة") { promptMoveKnowledgeGroup(group) })
+                page.addView(actionButton("حذف المجموعة مع الاحتفاظ بالصفحات") {
+                    AlertDialog.Builder(this).setTitle("حذف المجموعة؟")
+                        .setMessage("ستبقى صفحاتها وصفحات مجموعاتها الفرعية محفوظة، وستُنقل إلى المستوى الأعلى.")
+                        .setNegativeButton("إلغاء", null).setPositiveButton("حذف") { _, _ ->
+                            perform("تم حذف المجموعة") { check(knowledgeRepository.deleteGroup(group.id)) }
+                            showKnowledge(search.text.toString())
+                        }.show()
+                })
                 knowledgeRepository.search(search.text.toString()).filter { it.groupId == group.id }.forEach { item ->
                     page.addView(actionButton("  " + item.title + " · " + item.tags.joinToString("، ").ifBlank { "بلا وسوم" }) { showKnowledgePage(item.id) })
                 }
@@ -193,6 +203,25 @@ class MainActivity : Activity() {
         val name = input("اسم المجموعة")
         AlertDialog.Builder(this).setTitle("مجموعة جديدة").setView(name).setNegativeButton("إلغاء", null)
             .setPositiveButton("حفظ") { _, _ -> perform("تم إنشاء المجموعة") { knowledgeRepository.createGroup(name.text.toString()) }; showKnowledge() }.show()
+    }
+    private fun promptRenameKnowledgeGroup(group: KnowledgeGroup) {
+        val name = input("اسم المجموعة").apply { setText(group.name) }
+        AlertDialog.Builder(this).setTitle("إعادة تسمية المجموعة").setView(name)
+            .setNegativeButton("إلغاء", null).setPositiveButton("حفظ") { _, _ ->
+                perform("تم تحديث اسم المجموعة") { check(knowledgeRepository.renameGroup(group.id, name.text.toString())) }
+                showKnowledge()
+            }.show()
+    }
+
+    private fun promptMoveKnowledgeGroup(group: KnowledgeGroup) {
+        val candidates = knowledgeRepository.listGroups().filter { it.id != group.id }
+        val picker = spinner(listOf("المستوى الأعلى") + candidates.map { it.name })
+        AlertDialog.Builder(this).setTitle("نقل المجموعة").setMessage("يمكن نقلها إلى المستوى الأعلى أو إلى مجموعة أخرى.")
+            .setView(picker).setNegativeButton("إلغاء", null).setPositiveButton("نقل") { _, _ ->
+                val parentId = candidates.getOrNull(picker.selectedItemPosition - 1)?.id
+                perform("تم نقل المجموعة") { knowledgeRepository.moveGroup(group.id, parentId) }
+                showKnowledge()
+            }.show()
     }
 
     private fun promptKnowledgePage(item: KnowledgePage?) {
