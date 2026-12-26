@@ -20,6 +20,7 @@ class SafProviderInstrumentedTest {
 
     @Test
     fun backupExportAndRestoreWorkThroughDocumentProviderUri() {
+        clearDocuments()
         context.deleteDatabase("live_manager.db")
         val helper = LiveManagerDatabase(context)
         try {
@@ -44,12 +45,43 @@ class SafProviderInstrumentedTest {
         } finally {
             helper.close()
             context.deleteDatabase("live_manager.db")
-            File(context.cacheDir, "test-documents").deleteRecursively()
+            clearDocuments()
+        }
+    }
+
+    @Test
+    fun renamedAndDeletedManagedFilesAreReportedWithoutDeletingJournalEntries() {
+        clearDocuments()
+        context.deleteDatabase("live_manager.db")
+        val helper = LiveManagerDatabase(context)
+        try {
+            val journal = JournalRepository(helper)
+            val entryId = journal.save("Keep this entry", "The content must survive a file rename.")
+            val sync = MarkdownFolderSync(context, helper, journal) { true }
+            assertEquals(1, sync.sync(treeUri).exported)
+
+            val root = requireNotNull(DocumentFile.fromTreeUri(context, treeUri))
+            val managed = requireNotNull(root.findFile("live-manager-$entryId.md"))
+            val renamed = requireNotNull(managed.renameTo("renamed-by-user.md"))
+            val afterRename = sync.sync(treeUri)
+            assertTrue(afterRename.missingFiles.contains("live-manager-$entryId.md"))
+            assertEquals(1, afterRename.imported)
+            assertEquals("Keep this entry", journal.get(entryId)?.title)
+
+            assertTrue(renamed.delete())
+            val afterDelete = sync.sync(treeUri)
+            assertTrue(afterDelete.missingFiles.isNotEmpty())
+            assertEquals("Keep this entry", journal.get(entryId)?.title)
+        } finally {
+            helper.close()
+            context.deleteDatabase("live_manager.db")
+            clearDocuments()
         }
     }
 
     @Test
     fun markdownSyncImportsExportsAndReportsExternalChangesThroughDocumentProvider() {
+        clearDocuments()
         context.deleteDatabase("live_manager.db")
         val helper = LiveManagerDatabase(context)
         try {
