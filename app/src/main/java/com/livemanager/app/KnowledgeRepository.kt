@@ -5,7 +5,7 @@ import java.util.UUID
 
 data class KnowledgeGroup(val id:String,val name:String,val parentId:String?)
 data class KnowledgePage(val id:String,val groupId:String?,val title:String,val markdown:String,val updatedAt:String,val tags:List<String> = emptyList())
-data class KnowledgeLink(val title:String,val pageId:String?,val resolved:Boolean)
+data class KnowledgeLink(val title:String,val pageId:String?,val resolved:Boolean)\ndata class KnowledgeEntityLink(val type:String,val entityId:String,val label:String)
 
 class KnowledgeRepository(private val helper:LiveManagerDatabase) {
     fun createGroup(name:String,parentId:String?=null):String {
@@ -83,5 +83,34 @@ class KnowledgeRepository(private val helper:LiveManagerDatabase) {
     fun links(pageId:String):List<KnowledgeLink>{val out=mutableListOf<KnowledgeLink>();helper.readableDatabase.query("knowledge_links",arrayOf("target_title","target_page_id"),"source_page_id=?",arrayOf(pageId),null,null,"target_title COLLATE NOCASE").use{c->while(c.moveToNext())out+=KnowledgeLink(c.getString(0),if(c.isNull(1))null else c.getString(1),!c.isNull(1))};return out}
     fun backlinks(pageId:String):List<KnowledgePage>{val out=mutableListOf<KnowledgePage>();helper.readableDatabase.rawQuery("SELECT p.id,p.group_id,p.title,p.body_markdown,p.updated_at FROM knowledge_pages p JOIN knowledge_links l ON l.source_page_id=p.id WHERE l.target_page_id=? ORDER BY p.title COLLATE NOCASE",arrayOf(pageId)).use{c->while(c.moveToNext()){val id=c.getString(0);out+=KnowledgePage(id,if(c.isNull(1))null else c.getString(1),c.getString(2),c.getString(3),c.getString(4),tags(id))}};return out}
     fun deletePage(id:String):Boolean=helper.writableDatabase.delete("knowledge_pages","id=?",arrayOf(id))==1
+
+    fun linkEntity(pageId:String,type:String,entityId:String):Boolean {
+        val source = when(type) {
+            "project" -> "projects" to "name"
+            "journal" -> "journal_entries" to "title"
+            "task_template" -> "task_templates" to "name"
+            "daily_task" -> "daily_tasks" to "name_snapshot"
+            else -> throw IllegalArgumentException("نوع الارتباط غير مدعوم")
+        }
+        val db=helper.writableDatabase
+        val label=db.rawQuery("SELECT ${source.second} FROM ${source.first} WHERE id=?",arrayOf(entityId)).use {
+            require(it.moveToFirst()) { "العنصر المراد ربطه غير موجود" }
+            it.getString(0)
+        }
+        return db.insertWithOnConflict("knowledge_entity_links",null,ContentValues().apply {
+            put("page_id",pageId);put("entity_type",type);put("entity_id",entityId);put("label_snapshot",label)
+        },android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)!=-1L
+    }
+
+    fun entityLinks(pageId:String):List<KnowledgeEntityLink> {
+        val out=mutableListOf<KnowledgeEntityLink>()
+        helper.readableDatabase.query("knowledge_entity_links",arrayOf("entity_type","entity_id","label_snapshot"),"page_id=?",arrayOf(pageId),null,null,"entity_type,label_snapshot COLLATE NOCASE").use {
+            while(it.moveToNext()) out+=KnowledgeEntityLink(it.getString(0),it.getString(1),it.getString(2))
+        }
+        return out
+    }
+
+    fun unlinkEntity(pageId:String,type:String,entityId:String):Boolean =
+        helper.writableDatabase.delete("knowledge_entity_links","page_id=? AND entity_type=? AND entity_id=?",arrayOf(pageId,type,entityId))==1
 }
 private fun knowledgeName(value:String)=value.trim().also{require(it.isNotEmpty()){"الاسم مطلوب"}}
