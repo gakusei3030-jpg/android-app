@@ -105,6 +105,36 @@ internal object UiText {
         "عنوان التدوينة" to arrayOf("Entry title", "エントリーのタイトル", "Título de la entrada", "Kayıt başlığı"),
         "اسم المهمة" to arrayOf("Task name", "タスク名", "Nombre de la tarea", "Görev adı"),
         "مهمة جديدة" to arrayOf("New task", "新しいタスク", "Nueva tarea", "Yeni görev"),
+        "اكتب Markdown هنا" to arrayOf("Write Markdown here", "ここにMarkdownを入力", "Escribe Markdown aquí", "Markdown'ı buraya yazın"),
+        "معًا" to arrayOf("Both", "両方", "Ambos", "İkisi"),
+        "تحرير" to arrayOf("Edit", "編集", "Editar", "Düzenle"),
+        "معاينة" to arrayOf("Preview", "プレビュー", "Vista previa", "Önizleme"),
+        "عريض" to arrayOf("Bold", "太字", "Negrita", "Kalın"),
+        "مائل" to arrayOf("Italic", "斜体", "Cursiva", "İtalik"),
+        "عنوان" to arrayOf("Heading", "見出し", "Encabezado", "Başlık"),
+        "قائمة" to arrayOf("List", "リスト", "Lista", "Liste"),
+        "مرقمة" to arrayOf("Numbered", "番号付き", "Numerada", "Numaralı"),
+        "مهمة" to arrayOf("Task", "タスク", "Tarea", "Görev"),
+        "اقتباس" to arrayOf("Quote", "引用", "Cita", "Alıntı"),
+        "المزيد" to arrayOf("More", "その他", "Más", "Daha fazla"),
+        "مشطوب" to arrayOf("Strikethrough", "取り消し線", "Tachado", "Üstü çizili"),
+        "رابط خارجي" to arrayOf("External link", "外部リンク", "Enlace externo", "Harici bağlantı"),
+        "صورة" to arrayOf("Image", "画像", "Imagen", "Görsel"),
+        "كود داخل السطر" to arrayOf("Inline code", "インラインコード", "Código en línea", "Satır içi kod"),
+        "كتلة كود مع تحديد اللغة" to arrayOf("Code block with language", "言語指定付きコードブロック", "Bloque de código con idioma", "Dil seçmeli kod bloğu"),
+        "جدول" to arrayOf("Table", "表", "Tabla", "Tablo"),
+        "خط فاصل" to arrayOf("Horizontal rule", "水平線", "Línea horizontal", "Yatay çizgi"),
+        "قائمة متداخلة" to arrayOf("Nested list", "入れ子リスト", "Lista anidada", "İç içe liste"),
+        "حاشية سفلية" to arrayOf("Footnote", "脚注", "Nota al pie", "Dipnot"),
+        "قائمة تعريف" to arrayOf("Definition list", "定義リスト", "Lista de definiciones", "Tanım listesi"),
+        "معرّف عنوان" to arrayOf("Heading ID", "見出しID", "ID de encabezado", "Başlık kimliği"),
+        "نص سفلي" to arrayOf("Subscript", "下付き文字", "Subíndice", "Alt simge"),
+        "نص علوي" to arrayOf("Superscript", "上付き文字", "Superíndice", "Üst simge"),
+        "رابط داخلي" to arrayOf("Internal link", "内部リンク", "Enlace interno", "Dahili bağlantı"),
+        "رمز تعبيري" to arrayOf("Emoji", "絵文字", "Emoji", "Emoji"),
+        "محارف هروب" to arrayOf("Escape characters", "エスケープ文字", "Caracteres de escape", "Kaçış karakterleri"),
+        "أدوات Markdown الإضافية" to arrayOf("More Markdown tools", "その他のMarkdownツール", "Más herramientas de Markdown", "Daha fazla Markdown aracı"),
+        "لغة كتلة الكود" to arrayOf("Code block language", "コードブロックの言語", "Idioma del bloque de código", "Kod bloğu dili"),
         "إضافة" to arrayOf("Add", "追加", "Añadir", "Ekle"),
         "الكمية المنجزة" to arrayOf("Completed amount", "完了した数量", "Cantidad completada", "Tamamlanan miktar"),
         "وقت البداية (مثال 09:00)" to arrayOf("Start time (e.g. 09:00)", "開始時刻（例 09:00）", "Hora de inicio (p. ej. 09:00)", "Başlangıç saati (örn. 09:00)"),
@@ -295,7 +325,22 @@ internal object UiText {
             "تحتاج المزامنة إلى مراجعة" to arrayOf("Sync needs review", "同期の確認が必要です", "La sincronización requiere revisión", "Eşitleme inceleme gerektiriyor")
         )
         prefixes.firstOrNull { source.startsWith(it.first) }?.let {
-            return it.second[language] + source.removePrefix(it.first)
+            var suffix = source.removePrefix(it.first)
+            val replacements = when (language) {
+                0 -> listOf(" · الحلول: " to " · Solutions: ", " · المراجعة: " to " · Review: ", "، استيراد " to ", imported ", "، تحديث من الملفات " to ", updated from files ", "، تعارضات " to ", conflicts ", "، ملفات مفقودة " to ", missing files ", " من " to " of ", " مكتملة · " to " completed · ")
+                1 -> listOf(" · الحلول: " to " · 解決策: ", " · المراجعة: " to " · レビュー: ", "، استيراد " to "、インポート ", "، تحديث من الملفات " to "、ファイルから更新 ", "، تعارضات " to "、競合 ", "، ملفات مفقودة " to "、不足ファイル ", " من " to " / ", " مكتملة · " to " 完了 · ")
+                2 -> listOf(" · الحلول: " to " · Soluciones: ", " · المراجعة: " to " · Revisión: ", "، استيراد " to ", importadas ", "، تحديث من الملفات " to ", actualizadas desde archivos ", "، تعارضات " to ", conflictos ", "، ملفات مفقودة " to ", archivos faltantes ", " من " to " de ", " مكتملة · " to " completadas · ")
+                else -> listOf(" · الحلول: " to " · Çözümler: ", " · المراجعة: " to " · İnceleme: ", "، استيراد " to ", içe aktarılan ", "، تحديث من الملفات " to ", dosyalardan güncellenen ", "، تعارضات " to ", çakışma ", "، ملفات مفقودة " to ", eksik dosya ", " من " to " / ", " مكتملة · " to " tamamlandı · ")
+            }
+            replacements.forEach { (from, to) -> suffix = suffix.replace(from, to) }
+            return it.second[language] + suffix
+        }
+        if (source.endsWith(" · إزالة الارتباط")) {
+            val type = source.substringBefore(": ")
+            val translatedType = translations[type]?.getOrNull(language) ?: type
+            val linkLabel = source.substringAfter(": ").removeSuffix(" · إزالة الارتباط")
+            val remove = when (language) { 0 -> "Remove link"; 1 -> "リンクを削除"; 2 -> "Quitar vínculo"; else -> "Bağlantıyı kaldır" }
+            return "$translatedType: $linkLabel · $remove"
         }
         return source
     }
