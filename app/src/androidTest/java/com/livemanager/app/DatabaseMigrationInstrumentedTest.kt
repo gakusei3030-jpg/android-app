@@ -119,6 +119,29 @@ class DatabaseMigrationInstrumentedTest {
     }
 
 
+
+    @Test
+    fun invalidBackupIsRejectedWithoutChangingCurrentDatabase() {
+        context.deleteDatabase("live_manager.db")
+        val invalid = File(context.cacheDir, "invalid-live-manager-backup.db")
+        val helper = LiveManagerDatabase(context)
+        try {
+            helper.writableDatabase.execSQL("INSERT INTO projects(id,name) VALUES('keep-current','بيانات حالية')")
+            invalid.writeText("not a sqlite database")
+            val failure = runCatching { DatabaseBackupManager(context, helper).restore(Uri.fromFile(invalid)) }.exceptionOrNull()
+            assertTrue("An invalid backup must be rejected", failure != null)
+            helper.readableDatabase.rawQuery("SELECT name FROM projects WHERE id='keep-current'", null).use {
+                assertTrue(it.moveToFirst())
+                assertEquals("بيانات حالية", it.getString(0))
+            }
+        } finally {
+            helper.close()
+            invalid.delete()
+            context.deleteDatabase("live_manager.db")
+        }
+    }
+
+
     private fun assertTableExists(db: SQLiteDatabase, table: String) {
         db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use {
             assertTrue("Missing table: $table", it.moveToFirst())
