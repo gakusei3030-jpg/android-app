@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var taskNavigation: HorizontalScrollView
     private lateinit var status: TextView
     private var historyDay: String? = null
+    private var selectedDomain: AppDomain = AppDomain.TASKS
     private var journalResults: LinearLayout? = null
     @Volatile private var syncInProgress = false
     private var syncWorker: Thread? = null
@@ -57,6 +58,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(if (AppPreferences.isDarkTheme(this)) R.style.AppTheme_Dark else R.style.AppTheme_Light)
         super.onCreate(savedInstanceState)
+        selectedDomain = savedInstanceState?.getString(STATE_SELECTED_DOMAIN)?.let { value ->
+            runCatching { AppDomain.valueOf(value) }.getOrNull()
+        } ?: AppDomain.TASKS
         database = LiveManagerDatabase(this)
         categoryRepository = CategoryRepository(database)
         projectRepository = ProjectRepository(database)
@@ -68,7 +72,12 @@ class MainActivity : ComponentActivity() {
         reportsRepository = ReportsRepository(database)
         knowledgeRepository = KnowledgeRepository(database)
         buildShell()
-        showToday()
+        selectDomain(selectedDomain)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(STATE_SELECTED_DOMAIN, selectedDomain.name)
+        super.onSaveInstanceState(outState)
     }
 
     private fun buildShell() {
@@ -112,12 +121,14 @@ class MainActivity : ComponentActivity() {
         root.addView(ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                val selected = androidx.compose.runtime.saveable.rememberSaveable {
-                    androidx.compose.runtime.mutableStateOf(AppDomain.TASKS)
+                val selected = androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf(selectedDomain)
                 }
                 LiveManagerTheme(AppPreferences.isDarkTheme(this@MainActivity)) {
                     MainDomainNavigation(selected.value) { domain ->
-                        selected.value = domain; selectDomain(domain)
+                        selected.value = domain
+                        selectedDomain = domain
+                        selectDomain(domain)
                     }
                 }
             }
@@ -145,6 +156,7 @@ class MainActivity : ComponentActivity() {
         page.addView(actionButton("صفحة جديدة") { promptKnowledgePage(null) })
         page.addView(actionButton("مجموعة جديدة") { promptKnowledgeGroup() })
         val groups = knowledgeRepository.listGroups()
+        val matchingPages = knowledgeRepository.search(search.text.toString())
         if (groups.isNotEmpty()) {
             page.addView(section("المجموعات"))
             groups.forEach { group ->
@@ -159,15 +171,15 @@ class MainActivity : ComponentActivity() {
                             showKnowledge(search.text.toString())
                         }.show()
                 })
-                knowledgeRepository.search(search.text.toString()).filter { it.groupId == group.id }.forEach { item ->
+                matchingPages.filter { it.groupId == group.id }.forEach { item ->
                     page.addView(actionButton("  " + item.title + " · " + item.tags.joinToString("، ").ifBlank { "بلا وسوم" }) { showKnowledgePage(item.id) })
                 }
             }
         }
         page.addView(section("الصفحات"))
-        val pages = knowledgeRepository.search(search.text.toString())
+        val pages = matchingPages
         if (pages.isEmpty()) page.addView(label("لا توجد صفحات مطابقة. أنشئ صفحة للبدء."))
-        pages.filter { it.groupId == null || groups.none { group -> group.id == it.groupId } || search.text.isNotBlank() }.forEach { item ->
+        pages.filter { it.groupId == null || groups.none { group -> group.id == it.groupId } }.forEach { item ->
             page.addView(actionButton(item.title + " · " + item.tags.joinToString("، ").ifBlank { "بلا وسوم" }) { showKnowledgePage(item.id) })
         }
         status.text = "المعرفة محفوظة محليًا؛ الروابط غير المحلولة تبقى ظاهرة لإصلاحها."
@@ -968,6 +980,7 @@ fun greet() = "Hello"
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private companion object {
+        const val STATE_SELECTED_DOMAIN = "selected_domain"
         const val REQUEST_MARKDOWN_FOLDER = 4102
         const val REQUEST_BACKUP_EXPORT = 4103
         const val REQUEST_BACKUP_RESTORE = 4104
