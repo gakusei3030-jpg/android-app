@@ -480,6 +480,24 @@ fun greet() = "Hello"
         page.removeAllViews()
         page.addView(heading("المكتبة"))
 
+        page.addView(section("النسخ الاحتياطي والاستعادة"))
+        page.addView(label("أنشئ نسخة من قاعدة البيانات المحلية أو استعد نسخة سابقة. الاستعادة تستبدل بيانات التطبيق الحالية."))
+        page.addView(actionButton("تصدير نسخة احتياطية") {
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/octet-stream"
+                putExtra(Intent.EXTRA_TITLE, "live-manager-backup-${LocalDate.now()}.db")
+            }
+            startActivityForResult(intent, REQUEST_BACKUP_EXPORT)
+        })
+        page.addView(actionButton("استعادة نسخة احتياطية") {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+            }
+            startActivityForResult(intent, REQUEST_BACKUP_RESTORE)
+        })
+
         page.addView(section("التصنيفات"))
         val categoryInput = input("اسم التصنيف")
         page.addView(categoryInput)
@@ -951,6 +969,8 @@ fun greet() = "Hello"
 
     private companion object {
         const val REQUEST_MARKDOWN_FOLDER = 4102
+        const val REQUEST_BACKUP_EXPORT = 4103
+        const val REQUEST_BACKUP_RESTORE = 4104
     }
 
     private fun syncJournalFolder() {
@@ -995,6 +1015,23 @@ fun greet() = "Hello"
     @Deprecated("Use the document picker result callback")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode == RESULT_OK && requestCode == REQUEST_BACKUP_EXPORT) {
+            val uri = data?.data ?: return
+            perform("تم تصدير النسخة الاحتياطية") { DatabaseBackupManager(this, database).export(uri) }
+            showLibrary()
+            return
+        }
+        if (resultCode == RESULT_OK && requestCode == REQUEST_BACKUP_RESTORE) {
+            val uri = data?.data ?: return
+            AlertDialog.Builder(this).setTitle("تأكيد استعادة النسخة")
+                .setMessage("ستُستبدل بيانات Live Manager الحالية بمحتوى النسخة المختارة. سيجري فحص الملف أولًا، والاحتفاظ بنسخة رجوع أثناء الاستعادة.")
+                .setNegativeButton("إلغاء", null)
+                .setPositiveButton("استعادة") { _, _ ->
+                    perform("تمت استعادة النسخة الاحتياطية") { DatabaseBackupManager(this, database).restore(uri) }
+                    showToday()
+                }.show()
+            return
+        }
         if (requestCode == REQUEST_MARKDOWN_FOLDER && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             val requiredFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
