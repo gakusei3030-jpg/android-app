@@ -1,4 +1,4 @@
-"""Checks that the SQL assets actually packaged by Android match a usable v2 schema."""
+"""Checks that the SQL assets actually packaged by Android match a canonical v4 schema."""
 import pathlib
 import sqlite3
 import unittest
@@ -13,7 +13,7 @@ class AndroidSqlAssetTests(unittest.TestCase):
         db = sqlite3.connect(":memory:")
         db.executescript((ASSETS / "schema.sql").read_text(encoding="utf-8"))
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        self.assertTrue({"daily_tasks", "recurrence_rules", "timer_sessions", "subtasks", "daily_side_tasks"} <= tables)
+        self.assertTrue({"daily_tasks", "recurrence_rules", "timer_sessions", "subtasks", "daily_side_tasks", "knowledge_pages", "knowledge_groups", "knowledge_tags", "knowledge_links", "journal_sync_files"} <= tables)
         self.assertEqual(db.execute("SELECT value FROM app_settings WHERE key='auto_complete_quantitative'").fetchone()[0], "1")
         db.close()
 
@@ -22,7 +22,7 @@ class AndroidSqlAssetTests(unittest.TestCase):
         db.executescript((ASSETS / "schema.sql").read_text(encoding="utf-8"))
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         self.assertTrue({"project_plans", "plan_stages", "plan_steps", "journal_entries", "journal_templates"} <= tables)
-        self.assertEqual(db.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0], 3)
+        self.assertEqual(db.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0], 4)
         self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
         db.close()
 
@@ -45,13 +45,15 @@ class AndroidSqlAssetTests(unittest.TestCase):
         db.executescript((migrations / "001_initial.sql").read_text(encoding="utf-8"))
         db.executescript((migrations / "002_execution.sql").read_text(encoding="utf-8"))
         db.executescript((ASSETS / "migrations" / "003_planning_journal.sql").read_text(encoding="utf-8"))
+        db.executescript((ASSETS / "migrations" / "004_knowledge.sql").read_text(encoding="utf-8"))
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        self.assertTrue({"project_plans", "plan_stages", "plan_steps", "journal_entries", "journal_templates"} <= tables)
+        self.assertTrue({"project_plans", "plan_stages", "plan_steps", "journal_entries", "journal_templates",
+                         "knowledge_pages", "knowledge_groups", "knowledge_tags", "knowledge_links", "journal_sync_files"} <= tables)
         self.assertIn("plan_step_id", {r[1] for r in db.execute("PRAGMA table_info(daily_tasks)")})
         self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
         db.close()
 
-    def test_v1_to_v3_upgrade_preserves_daily_history(self):
+    def test_v1_to_v4_upgrade_preserves_daily_history(self):
         db = sqlite3.connect(":memory:")
         db.execute("PRAGMA foreign_keys=ON")
         migrations = ROOT / "src" / "database" / "migrations"
@@ -59,7 +61,9 @@ class AndroidSqlAssetTests(unittest.TestCase):
         db.execute("INSERT INTO daily_tasks(id,day,name_snapshot,tracking_type) VALUES('history','2026-12-20','محفوظة','boolean')")
         db.executescript((ASSETS / "migrations" / "002_execution.sql").read_text(encoding="utf-8"))
         db.executescript((ASSETS / "migrations" / "003_planning_journal.sql").read_text(encoding="utf-8"))
+        db.executescript((ASSETS / "migrations" / "004_knowledge.sql").read_text(encoding="utf-8"))
         self.assertEqual(db.execute("SELECT name_snapshot FROM daily_tasks WHERE id='history'").fetchone()[0], "محفوظة")
+        self.assertTrue(db.execute("SELECT 1 FROM sqlite_master WHERE name='knowledge_pages'").fetchone())
         self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
         db.close()
 
