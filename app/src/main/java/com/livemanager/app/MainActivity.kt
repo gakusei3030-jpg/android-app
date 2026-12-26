@@ -44,6 +44,8 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private var historyDay: String? = null
     private var journalResults: LinearLayout? = null
+    @Volatile private var syncInProgress = false
+    private var syncWorker: Thread? = null
     private val regularTypeface by lazy { Typeface.createFromAsset(assets, "fonts/thmanyah-sans-regular.otf") }
     private val mediumTypeface by lazy { Typeface.createFromAsset(assets, "fonts/thmanyah-sans-medium.otf") }
     private val boldTypeface by lazy { Typeface.createFromAsset(assets, "fonts/thmanyah-sans-bold.otf") }
@@ -957,21 +959,37 @@ fun greet() = "Hello"
             status.text = "اختر مجلد Markdown أولًا."
             return
         }
-        runCatching { MarkdownFolderSync(this, database, journalRepository).sync(Uri.parse(uriText)) }
-            .onSuccess { result ->
-                status.text = "المزامنة: تصدير " + result.exported + "، استيراد " + result.imported +
-                    "، تحديث من الملفات " + result.updatedFromFiles + "، تعارضات " + result.conflicts.size +
-                    "، ملفات مفقودة " + result.missingFiles.size
-                if (result.conflicts.isNotEmpty() || result.missingFiles.isNotEmpty()) {
-                    AlertDialog.Builder(this).setTitle("تحتاج المزامنة إلى مراجعة")
-                        .setMessage("لم يتم استبدال الملفات المتعارضة أو المفقودة تلقائيًا.\n" +
-                            (result.conflicts.take(8).joinToString("\n").ifBlank { "لا توجد تعارضات" }) +
-                            if (result.missingFiles.isEmpty()) "" else "\nملفات مفقودة:\n" + result.missingFiles.take(8).joinToString("\n"))
-                        .setPositiveButton("حسنًا", null).show()
-                }
-                showJournal()
+        if (syncInProgress) {
+            status.text = "المزامنة جارية بالفعل."
+            return
+        }
+        syncInProgress = true
+        status.text = "جارٍ فحص ملفات Markdown ومقارنة التغييرات..."
+        syncWorker = Thread {
+            val result = runCatching {
+                MarkdownFolderSync(this, database, journalRepository).sync(Uri.parse(uriText))
             }
-            .onFailure { status.text = "تعذرت المزامنة: " + (it.message ?: "خطأ غير معروف") }
+            runOnUiThread {
+                syncInProgress = false
+                if (isFinishing || isDestroyed) {
+                    if (::database.isInitialized) database.close()
+                    return@runOnUiThread
+                }
+                result.onSuccess { sync ->
+                    status.text = "المزامنة: تصدير ${sync.exported}، استيراد ${sync.imported}، تحديث من الملفات ${sync.updatedFromFiles}، تعارضات ${sync.conflicts.size}، ملفات مفقودة ${sync.missingFiles.size}"
+                    if (sync.conflicts.isNotEmpty() || sync.missingFiles.isNotEmpty()) {
+                        AlertDialog.Builder(this).setTitle("تحتاج المزامنة إلى مراجعة")
+                            .setMessage("لم يتم استبدال الملفات المتعارضة أو المفقودة تلقائيًا.\n" +
+                                (sync.conflicts.take(8).joinToString("\n").ifBlank { "لا توجد تعارضات" }) +
+                                if (sync.missingFiles.isEmpty()) "" else "\nملفات مفقودة:\n" + sync.missingFiles.take(8).joinToString("\n"))
+                            .setPositiveButton("حسنًا", null).show()
+                    }
+                    showJournal()
+                }.onFailure { error ->
+                    status.text = "تعذرت المزامنة: " + (error.message ?: "خطأ غير معروف")
+                }
+            }
+        }.apply { name = "LiveManager-Markdown-Sync"; isDaemon = true; start() }
     }
 
     @Deprecated("Use the document picker result callback")
@@ -988,7 +1006,7 @@ fun greet() = "Hello"
     }
 
     override fun onDestroy() {
-        if (::database.isInitialized) database.close()
+        if (::database.isInitialized && !syncInProgress) database.close()
         super.onDestroy()
     }
 }
