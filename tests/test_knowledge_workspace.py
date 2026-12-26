@@ -1,0 +1,47 @@
+import pathlib
+import sqlite3
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+MIGRATIONS = ROOT / "src" / "database" / "migrations"
+
+class KnowledgeWorkspaceTests(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        self.db.execute("PRAGMA foreign_keys=ON")
+        for name in ("001_initial.sql", "002_execution.sql", "003_planning_journal.sql"):
+            self.db.executescript((MIGRATIONS / name).read_text(encoding="utf-8"))
+        self.db.executescript((MIGRATIONS / "004_knowledge.sql").read_text(encoding="utf-8"))
+
+    def tearDown(self):
+        self.db.close()
+
+    def test_pages_tags_and_internal_links(self):
+        self.db.execute("INSERT INTO knowledge_pages(id,title,body_markdown) VALUES('a','الصفحة أ','[[الصفحة ب]]')")
+        self.db.execute("INSERT INTO knowledge_pages(id,title,body_markdown) VALUES('b','الصفحة ب','نص')")
+        self.db.execute("INSERT INTO knowledge_links(source_page_id,target_page_id,target_title) VALUES('a','b','الصفحة ب')")
+        self.db.execute("INSERT INTO knowledge_tags(id,name) VALUES('t','تعلم')")
+        self.db.execute("INSERT INTO knowledge_page_tags(page_id,tag_id) VALUES('a','t')")
+        self.assertEqual(self.db.execute("SELECT target_page_id FROM knowledge_links WHERE source_page_id='a'").fetchone()[0], 'b')
+        self.assertEqual(self.db.execute("SELECT name FROM knowledge_tags JOIN knowledge_page_tags USING(tag_id) WHERE page_id='a'").fetchone()[0], 'تعلم')
+
+    def test_unresolved_link_survives_until_target_is_created(self):
+        self.db.execute("INSERT INTO knowledge_pages(id,title,body_markdown) VALUES('a','مصدر','[[لاحقًا]]')")
+        self.db.execute("INSERT INTO knowledge_links(source_page_id,target_title) VALUES('a','لاحقًا')")
+        self.db.execute("INSERT INTO knowledge_pages(id,title) VALUES('b','لاحقًا')")
+        self.db.execute("UPDATE knowledge_links SET target_page_id='b' WHERE target_title='لاحقًا'")
+        self.assertEqual(self.db.execute("SELECT target_page_id FROM knowledge_links WHERE source_page_id='a'").fetchone()[0], 'b')
+
+    def test_delete_target_keeps_link_broken_not_lost(self):
+        self.db.execute("INSERT INTO knowledge_pages(id,title) VALUES('a','أ')")
+        self.db.execute("INSERT INTO knowledge_pages(id,title) VALUES('b','ب')")
+        self.db.execute("INSERT INTO knowledge_links(source_page_id,target_page_id,target_title) VALUES('a','b','ب')")
+        self.db.execute("DELETE FROM knowledge_pages WHERE id='b'")
+        self.assertEqual(self.db.execute("SELECT target_page_id,target_title FROM knowledge_links WHERE source_page_id='a'").fetchone(), (None,'ب'))
+
+    def test_foreign_keys_remain_valid(self):
+        self.db.execute("INSERT INTO knowledge_pages(id,title) VALUES('a','أ')")
+        self.assertEqual(self.db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+if __name__ == "__main__":
+    unittest.main()
