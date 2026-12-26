@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Live Manager</string>
+    <string name="domain_tasks">Görevler ve rutinler</string>
+    <string name="domain_journal">Günlük</string>
+    <string name="domain_knowledge">Bilgi ve çalışma</string>
+    <string name="nav_today">Bugün</string>
+    <string name="nav_library">Kitaplık</string>
+    <string name="nav_planning">Planlama</string>
+    <string name="nav_history">Geçmiş</string>
+    <string name="nav_reports">Raporlar</string>
+    <string name="theme_toggle">Açık veya koyu temayı değiştir</string>
+    <string name="language_title">Dil</string>
+    <string name="language_arabic">Arapça</string>
+    <string name="language_english">İngilizce</string>
+    <string name="language_japanese">Japonca</string>
+    <string name="language_spanish">İspanyolca</string>
+    <string name="language_turkish">Türkçe</string>
+    <string name="date_gregorian">Miladi: %1$s</string>
+    <string name="date_hijri">Hicri: %1$s</string>
+    <string name="knowledge_title">Bilgi ve çalışma alanı</string>
+    <string name="knowledge_coming_soon">Bu alan ikinci aşamada tamamlanacaktır. Bilgi sayfaları, gruplar, etiketler, iç bağlantılar ve geri bağlantılar içerecektir.</string>
+    <string name="knowledge_scope">Bu alan günlük ve görevlerden ayrı kalacak, ancak üç alanın birbiriyle bağlantı kurmasını sağlayacaktır.</string>
+    <string name="knowledge_local_status">Üç alan da internet bağlantısı gerektirmeden cihazda yerel olarak çalışır.</string>
+</resources>

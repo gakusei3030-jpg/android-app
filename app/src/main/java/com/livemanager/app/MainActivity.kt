@@ -1,6 +1,7 @@
 package com.livemanager.app
 
 import android.app.Activity
+import android.content.Context
 import android.app.AlertDialog
 import android.graphics.Typeface
 import android.os.Bundle
@@ -16,6 +17,8 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import java.time.LocalDate
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 
 class MainActivity : Activity() {
     private lateinit var database: LiveManagerDatabase
@@ -28,6 +31,7 @@ class MainActivity : Activity() {
     private lateinit var journalRepository: JournalRepository
     private lateinit var reportsRepository: ReportsRepository
     private lateinit var page: LinearLayout
+    private lateinit var taskNavigation: HorizontalScrollView
     private lateinit var status: TextView
     private var historyDay: String? = null
     private var journalResults: LinearLayout? = null
@@ -35,56 +39,93 @@ class MainActivity : Activity() {
     private val mediumTypeface by lazy { Typeface.createFromAsset(assets, "fonts/thmanyah-sans-medium.otf") }
     private val boldTypeface by lazy { Typeface.createFromAsset(assets, "fonts/thmanyah-sans-bold.otf") }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppPreferences.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(if (AppPreferences.isDarkTheme(this)) R.style.AppTheme_Dark else R.style.AppTheme_Light)
         super.onCreate(savedInstanceState)
         database = LiveManagerDatabase(this)
         categoryRepository = CategoryRepository(database)
-        projectRepository = ProjectRepository(database)
-        templateRepository = TaskTemplateRepository(database)
-        dailyRepository = DailyTaskRepository(database)
-        executionRepository = ExecutionRepository(database)
-        planningRepository = ProjectPlanningRepository(database)
-        journalRepository = JournalRepository(database)
-        reportsRepository = ReportsRepository(database)
-        buildShell()
-        showToday()
-    }
-
-    private fun buildShell() {
+        projectRepository =     private fun buildShell() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(16), dp(16), dp(16), dp(12))
+            layoutDirection = View.LAYOUT_DIRECTION_LOCALE
+            setPadding(dp(16), 0, dp(16), dp(8))
         }
-        root.addView(TextView(this).apply {
-            text = "Live Manager"
-            textSize = 25f
-            gravity = Gravity.RIGHT
-            typeface = boldTypeface
-        })
-
-        val nav = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        nav.addView(navButton("اليوم") { showToday() })
-        nav.addView(navButton("المكتبة") { showLibrary() })
-        nav.addView(navButton("التخطيط") { showPlanning() })
-        nav.addView(navButton("التدوين") { showJournal() })
-        nav.addView(navButton("السجل") { showHistory() })
-        nav.addView(navButton("التقارير") { showReports() })
-        root.addView(HorizontalScrollView(this).apply {
+        root.addView(ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val darkTheme = AppPreferences.isDarkTheme(this@MainActivity)
+                LiveManagerTheme(darkTheme) {
+                    AppHeader(darkTheme, onToggleTheme = {
+                        AppPreferences.setDarkTheme(this@MainActivity, !darkTheme); recreate()
+                    }, onLanguageSelected = { language ->
+                        AppPreferences.setLanguage(this@MainActivity, language); recreate()
+                    })
+                }
+            }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        taskNavigation = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            addView(nav)
-        })
-
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutDirection = View.LAYOUT_DIRECTION_LOCALE
+                addView(navButton(getString(R.string.nav_today)) { showToday() })
+                addView(navButton(getString(R.string.nav_library)) { showLibrary() })
+                addView(navButton(getString(R.string.nav_planning)) { showPlanning() })
+                addView(navButton(getString(R.string.nav_history)) { showHistory() })
+                addView(navButton(getString(R.string.nav_reports)) { showReports() })
+            })
+        }
+        root.addView(taskNavigation)
         status = TextView(this).apply { textSize = 14f }
+        root.addView(status)
+        val scroll = ScrollView(this)
+        page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_LOCALE }
+        scroll.addView(page)
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val selected = androidx.compose.runtime.saveable.rememberSaveable {
+                    androidx.compose.runtime.mutableStateOf(AppDomain.TASKS)
+                }
+                LiveManagerTheme(AppPreferences.isDarkTheme(this@MainActivity)) {
+                    MainDomainNavigation(selected.value) { domain ->
+                        selected.value = domain; selectDomain(domain)
+                    }
+                }
+            }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        setContentView(root)
+    }
+
+    private fun selectDomain(domain: AppDomain) {
+        taskNavigation.visibility = if (domain == AppDomain.TASKS) View.VISIBLE else View.GONE
+        when (domain) {
+            AppDomain.TASKS -> showToday()
+            AppDomain.JOURNAL -> showJournal()
+            AppDomain.KNOWLEDGE -> showKnowledge()
+        }
+    }
+
+    private fun showKnowledge() {
+        historyDay = null
+        page.removeAllViews()
+        page.addView(heading(getString(R.string.knowledge_title)))
+        page.addView(label(getString(R.string.knowledge_coming_soon)))
+        page.addView(label(getString(R.string.knowledge_scope)))
+        status.text = getString(R.string.knowledge_local_status)
+    }
+
+y { textSize = 14f }
         root.addView(status)
         val scroll = ScrollView(this)
         page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            layoutDirection = View.LAYOUT_DIRECTION_LOCALE
         }
         scroll.addView(page)
         root.addView(scroll, LinearLayout.LayoutParams(
@@ -352,7 +393,7 @@ class MainActivity : Activity() {
             page.addView(actionButton("حذف القالب: ${template.name}") { journalRepository.deleteTemplate(template.id); showJournal() })
         }
         page.addView(section("التدوينات"))
-        journalResults = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        journalResults = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_LOCALE }
         page.addView(journalResults)
         renderJournalEntries(journalRepository.search(query.text.toString()))
     }
@@ -524,7 +565,7 @@ class MainActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            layoutDirection = View.LAYOUT_DIRECTION_LOCALE
         }
         row.addView(label(text), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         row.addView(actionButton(secondaryAction, action))
@@ -546,24 +587,24 @@ class MainActivity : Activity() {
     private fun label(text: String) = TextView(this).apply {
         this.text = text
         textSize = 16f
-        textDirection = View.TEXT_DIRECTION_RTL
+        textDirection = View.TEXT_DIRECTION_LOCALE
         typeface = regularTypeface
         setPadding(dp(4), dp(8), dp(4), dp(8))
     }
 
     private fun input(hintText: String) = EditText(this).apply {
         hint = hintText
-        textDirection = View.TEXT_DIRECTION_RTL
+        textDirection = View.TEXT_DIRECTION_LOCALE
         typeface = regularTypeface
         setSingleLine(true)
     }
 
     private fun multiInput(hintText: String) = EditText(this).apply {
         hint = hintText
-        textDirection = View.TEXT_DIRECTION_RTL
+        textDirection = View.TEXT_DIRECTION_LOCALE
         typeface = regularTypeface
         setSingleLine(false)
-        gravity = Gravity.TOP or Gravity.RIGHT
+        gravity = Gravity.TOP or Gravity.START
         minLines = 3
         maxLines = 8
         setPadding(dp(8), dp(8), dp(8), dp(8))

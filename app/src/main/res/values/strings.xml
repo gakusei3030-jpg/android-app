@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Live Manager</string>
+    <string name="domain_tasks">إدارة المهام والأوراد</string>
+    <string name="domain_journal">اليوميات</string>
+    <string name="domain_knowledge">إدارة المعرفة والعمل</string>
+    <string name="nav_today">اليوم</string>
+    <string name="nav_library">المكتبة</string>
+    <string name="nav_planning">التخطيط</string>
+    <string name="nav_history">السجل</string>
+    <string name="nav_reports">التقارير</string>
+    <string name="theme_toggle">تبديل الوضع الفاتح والداكن</string>
+    <string name="language_title">اللغة</string>
+    <string name="language_arabic">العربية</string>
+    <string name="language_english">الإنجليزية</string>
+    <string name="language_japanese">اليابانية</string>
+    <string name="language_spanish">الإسبانية</string>
+    <string name="language_turkish">التركية</string>
+    <string name="date_gregorian">ميلادي: %1$s</string>
+    <string name="date_hijri">هجري: %1$s هـ</string>
+    <string name="knowledge_title">مساحة المعرفة والعمل</string>
+    <string name="knowledge_coming_soon">سيُستكمل هذا المحور في المرحلة الثانية. ستضم المساحة صفحات المعرفة والمجموعات والوسوم والروابط الداخلية والعكسية.</string>
+    <string name="knowledge_scope">سيظل هذا المحور مستقلًا عن اليوميات والمهام، مع إمكانية الربط بينها جميعًا.</string>
+    <string name="knowledge_local_status">تعمل المحاور محليًا على الجهاز دون اشتراط اتصال بالإنترنت.</string>
+</resources>

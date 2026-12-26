@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Live Manager</string>
+    <string name="domain_tasks">タスクと日課</string>
+    <string name="domain_journal">日記</string>
+    <string name="domain_knowledge">知識と仕事</string>
+    <string name="nav_today">今日</string>
+    <string name="nav_library">ライブラリ</string>
+    <string name="nav_planning">計画</string>
+    <string name="nav_history">履歴</string>
+    <string name="nav_reports">レポート</string>
+    <string name="theme_toggle">ライト／ダークテーマを切り替える</string>
+    <string name="language_title">言語</string>
+    <string name="language_arabic">アラビア語</string>
+    <string name="language_english">英語</string>
+    <string name="language_japanese">日本語</string>
+    <string name="language_spanish">スペイン語</string>
+    <string name="language_turkish">トルコ語</string>
+    <string name="date_gregorian">西暦: %1$s</string>
+    <string name="date_hijri">ヒジュラ暦: %1$s</string>
+    <string name="knowledge_title">知識と仕事のスペース</string>
+    <string name="knowledge_coming_soon">この領域は第2段階で完成予定です。知識ページ、グループ、タグ、内部リンク、バックリンクを追加します。</string>
+    <string name="knowledge_scope">この領域は日記やタスクとは独立しながら、3つの領域を相互に関連付けられます。</string>
+    <string name="knowledge_local_status">3つの領域はインターネット接続なしで端末内で動作します。</string>
+</resources>
