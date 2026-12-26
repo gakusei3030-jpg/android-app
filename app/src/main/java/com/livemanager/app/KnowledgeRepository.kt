@@ -18,6 +18,34 @@ class KnowledgeRepository(private val helper:LiveManagerDatabase) {
         helper.readableDatabase.query("knowledge_groups",arrayOf("id","name","parent_id"),null,null,null,null,"name COLLATE NOCASE").use{c->while(c.moveToNext())out+=KnowledgeGroup(c.getString(0),c.getString(1),if(c.isNull(2))null else c.getString(2))}
         return out
     }
+    fun renameGroup(id:String,name:String):Boolean {
+        val clean=knowledgeName(name)
+        return helper.writableDatabase.update("knowledge_groups",ContentValues().apply{
+            put("name",clean);put("updated_at",java.time.Instant.now().toString())
+        },"id=?",arrayOf(id))==1
+    }
+    fun moveGroup(id:String,parentId:String?):Boolean {
+        require(parentId!=id){"لا يمكن جعل المجموعة ابنة لنفسها"}
+        val db=helper.writableDatabase
+        if(parentId!=null) {
+            var cursor:String?=parentId
+            val visited=mutableSetOf<String>()
+            while(cursor!=null) {
+                require(cursor!=id){"لا يمكن نقل المجموعة داخل أحد فروعها"}
+                require(visited.add(cursor)){"يوجد تسلسل مجموعات دائري"}
+                cursor=db.rawQuery("SELECT parent_id FROM knowledge_groups WHERE id=?",arrayOf(cursor)).use{
+                    if(!it.moveToFirst()) throw IllegalArgumentException("المجموعة الأب غير موجودة")
+                    if(it.isNull(0)) null else it.getString(0)
+                }
+            }
+        }
+        return db.update("knowledge_groups",ContentValues().apply{
+            if(parentId==null)putNull("parent_id")else put("parent_id",parentId)
+            put("updated_at",java.time.Instant.now().toString())
+        },"id=?",arrayOf(id))==1
+    }
+    /** Deleting a group keeps its pages and child groups, moving them to the ungrouped level. */
+    fun deleteGroup(id:String):Boolean=helper.writableDatabase.delete("knowledge_groups","id=?",arrayOf(id))==1
     fun savePage(title:String,markdown:String,id:String?=null,groupId:String?=null,tags:List<String> = emptyList()):String {
         val db=helper.writableDatabase; val pageId=id?:UUID.randomUUID().toString(); val cleanTitle=knowledgeName(title)
         db.beginTransaction()
